@@ -7,3 +7,48 @@
 #namespace-with-prop {
   existing-prop: value;
 }
+.test-namespace-merge {
+  comma: 1, 2;
+  explicit: 1, 2;
+  interpolated: 1, 2;
+  space: 1px 2px;
+  mixed: 1px 2px, 3px;
+  repeated: 1, 2;
+  count: 2;
+  second: 2;
+  last-declaration: blue;
+  plain: blue;
+  variable: blue;
+}
+.test-namespace-merge-mixin {
+  background: linear-gradient(to right, red, blue);
+}
+.test-namespace-merge-order {
+  first: 9;
+  last: 1, 2;
+}
+.test-direct-merge-order {
+  first: 1, 2;
+  first: 9;
+  last: 9;
+  last: 1, 2;
+  first-result: 9;
+  last-result: 1, 2;
+}
+#merge-source {
+  x: 1, 2;
+}
+.test-namespace-merge-source {
+  first: 1, 2;
+  second: 1, 2;
+}
+#merge-groups {
+  first: 1, 2;
+  second: 3px 4px;
+  first-result: 1, 2;
+  second-result: 3px 4px;
+}
+.test-namespace-merge-groups {
+  first: 1, 2;
+  second: 3px 4px;
+}

@@ -14,7 +14,7 @@ export default function mergeRules(rules) {
     }
 
     /** @type {Record<string, Array<Node & { merge: string, name: string, value: Node, important: string }>>} */
-    const groups    = {};
+    const groups    = Object.create(null);
     /** @type {Array<Array<Node & { merge: string, name: string, value: Node, important: string }>>} */
     const groupsArr = [];
 

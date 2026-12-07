@@ -100,3 +100,16 @@
   first: #merge-source[x];
   second: #merge-source[x];
 }
+
+#merge-groups {
+  first+: 1;
+  second+_: 3px;
+  first+: 2;
+  second+_: 4px;
+  first-result: $first;
+  second-result: $second;
+}
+.test-namespace-merge-groups {
+  first: #merge-groups[first];
+  second: #merge-groups[second];
+}

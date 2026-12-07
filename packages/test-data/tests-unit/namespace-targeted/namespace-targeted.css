@@ -42,3 +42,13 @@
   first: 1, 2;
   second: 1, 2;
 }
+#merge-groups {
+  first: 1, 2;
+  second: 3px 4px;
+  first-result: 1, 2;
+  second-result: 3px 4px;
+}
+.test-namespace-merge-groups {
+  first: 1, 2;
+  second: 3px 4px;
+}

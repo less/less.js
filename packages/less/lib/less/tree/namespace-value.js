@@ -1,6 +1,8 @@
 // @ts-check
 /** @import { EvalContext, FileInfo } from './node.js' */
 import Node from './node.js';
+import Declaration from './declaration.js';
+import mergeRules from './merge-rules.js';
 import Variable from './variable.js';
 import Ruleset from './ruleset.js';
 import Selector from './selector.js';
@@ -75,7 +77,20 @@ class NamespaceValue extends Node {
                         filename: this.fileInfo().filename,
                         index: this.getIndex() };
                 }
-                const rulesArr = /** @type {Node[]} */ (rules);
+                let rulesArr = /** @type {Declaration[]} */ (rules);
+                if (rulesArr.length > 1 && rulesArr.some(rule => rule.merge)) {
+                    // Merging mutates declarations, so work on copies rather than the original ruleset.
+                    rulesArr = rulesArr.map(rule => new Declaration(rule.name,
+                        rule.value,
+                        rule.important,
+                        rule.merge,
+                        rule.index,
+                        rule.currentFileInfo,
+                        rule.inline,
+                        rule.variable
+                    ));
+                    mergeRules(rulesArr);
+                }
                 rules = rulesArr[rulesArr.length - 1];
             }
 

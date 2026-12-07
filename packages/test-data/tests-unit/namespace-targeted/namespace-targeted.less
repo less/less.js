@@ -31,3 +31,72 @@
   // value: #namespace-with-prop[$nonexistent-prop];
 }
 
+// Merged namespace properties use the same grouping as direct property access.
+@merged: {
+  comma+: 1;
+  comma+: 2;
+  space+_: 1px;
+  space+_: 2px;
+  mixed+_: 1px;
+  mixed+_: 2px;
+  mixed+: 3px;
+  plain: red;
+  plain: blue;
+  @variable: red;
+  @variable: blue;
+};
+@merged-key: comma;
+.test-namespace-merge {
+  comma: @merged[comma];
+  explicit: @merged[$comma];
+  interpolated: @merged[$@merged-key];
+  space: @merged[space];
+  mixed: @merged[mixed];
+  repeated: @merged[comma];
+  count: length(@merged[comma]);
+  second: extract(@merged[comma], 2);
+  last-declaration: @merged[];
+  plain: @merged[plain];
+  variable: @merged[@variable];
+}
+
+.merged-return() {
+  color+: red;
+  color+: blue;
+}
+.test-namespace-merge-mixin {
+  background: linear-gradient(to right, .merged-return()[color]);
+}
+
+@merge-order: {
+  first+: 1;
+  first: 9;
+  first+: 2;
+  last: 9;
+  last+: 1;
+  last+: 2;
+};
+.test-namespace-merge-order {
+  first: @merge-order[first];
+  last: @merge-order[last];
+}
+
+.test-direct-merge-order {
+  first+: 1;
+  first: 9;
+  first+: 2;
+  last: 9;
+  last+: 1;
+  last+: 2;
+  first-result: $first;
+  last-result: $last;
+}
+
+#merge-source {
+  x+: 1;
+  x+: 2;
+}
+.test-namespace-merge-source {
+  first: #merge-source[x];
+  second: #merge-source[x];
+}

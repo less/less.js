@@ -56,6 +56,22 @@ function scaled(n, size) {
         return number(n);
     }
 }
+function angleDegrees(n) {
+    if (n instanceof Dimension) {
+        const unit = n.unit.toString().toLowerCase();
+        if (unit === 'turn') {
+            return n.value * 360;
+        } else if (unit === 'grad') {
+            return n.value * 0.9;
+        } else if (unit === 'rad') {
+            return n.value * 180 / Math.PI;
+        }
+    }
+    return number(n);
+}
+function normalizeHue(degrees) {
+    return ((degrees % 360) + 360) % 360;
+}
 colorFunctions = {
     rgb: function (r, g, b) {
         let a = 1
@@ -150,7 +166,7 @@ colorFunctions = {
                 return new Color(h.rgb, a, 'hsla');
             }
 
-            h = (number(h) % 360) / 360;
+            h = normalizeHue(angleDegrees(h)) / 360;
             s = clamp(number(s));l = clamp(number(l));a = clamp(number(a));
 
             m2 = l <= 0.5 ? l * (s + 1) : l + s - l * s;
@@ -172,7 +188,7 @@ colorFunctions = {
     },
 
     hsva: function(h, s, v, a) {
-        h = ((number(h) % 360) / 360) * 360;
+        h = normalizeHue(angleDegrees(h));
         s = number(s);v = number(v);a = number(a);
 
         let i;
@@ -324,9 +340,12 @@ colorFunctions = {
     },
     spin: function (color, amount) {
         const hsl = toHSL(color);
-        const hue = (hsl.h + amount.value) % 360;
+        // A percentage amount was read as degrees before angle units
+        // were handled here, so keep that reading.
+        const degrees = (amount instanceof Dimension && amount.unit.is('%')) ?
+            amount.value : angleDegrees(amount);
 
-        hsl.h = hue < 0 ? 360 + hue : hue;
+        hsl.h = normalizeHue(hsl.h + degrees);
 
         return hsla(color, hsl);
     },

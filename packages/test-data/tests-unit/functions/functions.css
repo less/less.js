@@ -22,6 +22,12 @@
   hsl-clamp: hsl(0, 0%, 100%);
   spin-p: hsl(20, 50%, 50%);
   spin-n: hsl(350, 50%, 50%);
+  hsl-negative: hsl(36, 100%, 50%);
+  hsl-turn: hsl(180, 100%, 50%);
+  hsl-grad: hsl(180, 100%, 50%);
+  hsl-rad: hsl(179.99999979, 100%, 50%);
+  spin-turn: #00ffff;
+  spin-negative-turn: #00ffff;
   luma-white: 100%;
   luma-black: 0%;
   luma-black-alpha: 0%;
@@ -141,6 +147,9 @@
   fade-out2-relative: rgba(255, 0, 0, 0.25);
   hsv: #4d2926;
   hsva: rgba(77, 40, 38, 0.2);
+  hsv-negative: #ff0099;
+  hsva-negative: rgba(255, 153, 0, 0.5);
+  hsv-turn: #00ffff;
   mix: #ff3300;
   mix-0: #ffff00;
   mix-100: #ff0000;

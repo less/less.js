@@ -27,6 +27,12 @@
   hsl-clamp: hsl(380, 150%, 150%);
   spin-p: spin(hsl(340, 50%, 50%), 40);
   spin-n: spin(hsl(30, 50%, 50%), -40);
+  hsl-negative: hsl(-324, 100%, 50%);
+  hsl-turn: hsl(0.5turn, 100%, 50%);
+  hsl-grad: hsl(200grad, 100%, 50%);
+  hsl-rad: hsl(3.14159265rad, 100%, 50%);
+  spin-turn: spin(#ff0000, 0.5turn);
+  spin-negative-turn: spin(#ff0000, -0.5turn);
   luma-white: luma(#fff);
   luma-black: luma(#000);
   luma-black-alpha: luma(rgba(0,0,0,0.5));
@@ -151,6 +157,9 @@
 
   hsv: hsv(5, 50%, 30%);
   hsva: hsva(3, 50%, 30%, 0.2);
+  hsv-negative: hsv(-36, 100%, 100%);
+  hsva-negative: hsva(-324, 100%, 100%, 0.5);
+  hsv-turn: hsv(0.5turn, 100%, 100%);
 
   mix: mix(#ff0000, #ffff00, 80);
   mix-0: mix(#ff0000, #ffff00, 0);

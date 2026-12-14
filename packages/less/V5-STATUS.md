@@ -38,7 +38,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | `compress` | ✅ | ✅ | Minified, but not byte-identical to Less 4 `-x` (nesting preserved by default). |
 | Source maps (`sourceMap`) | ✅ | ✅ | Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |
 | URL rewriting (`rewriteUrls` / `rootpath` / `urlArgs`) | ✅ | ✅ | Rewrites `url(...)` references. |
-| `globalVars` / `modifyVars` / `banner` | ✅ | ✅ | `globalVars` and `banner` go before the entry file, `modifyVars` after it. Error positions count from the file as written; an error inside the added text says so. The `lessc --global-var` / `--modify-var` flags are not wired yet. |
+| `globalVars` / `modifyVars` / `banner` | ✅ | ✅ | `globalVars` and `banner` go before the entry file, `modifyVars` after it. Error positions count from the file as written; an error inside the added text says so. `lessc` takes them as `--global-var=NAME=VALUE` / `--modify-var=NAME=VALUE`. |
 | `javascriptEnabled` | ✅ | ❌ | JavaScript evaluation is not supported. |
 
 ## Plugins (`@plugin`)
@@ -62,7 +62,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | `@use` / `@from` script and data modules | ➖ | ⏳ | Reserved for JavaScript, TypeScript, JSON, and built-in modules; Less 5 does not recognize or execute them as modules yet. See the [canonical Modules and Imports source](https://github.com/jesscss/jess/blob/dev/packages/docs/docs-content/docs/shared/02-Language/14-modules-and-imports.mdx). |
 | Browser build (`window.less`) | ✅ | ✅ | `dist/less-browser-dev.js` ships and powers the playground; full 4.x browser-API parity is ⏳. |
 | `lessc` CLI (compile) | ✅ | ✅ | Compiles files. |
-| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math` are all wired. |
+| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--global-var` / `--modify-var` are all wired. |
 | Diagnostics (`file:line:column` + excerpt) | ➖ | ✅ | Precise diagnostics, not raw parser offsets. |
 
 ---

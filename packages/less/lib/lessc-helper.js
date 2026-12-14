@@ -51,6 +51,8 @@ const lesscHelper = {
     console.log('  --rewrite-urls[=all|local|off]  Rewrite url(...) references in imported files.');
     console.log('  --rootpath=PATH              Prepend PATH to url(...) and import references.');
     console.log('  --url-args=ARGS             Append ARGS (e.g. cache-buster) to every url(...).');
+    console.log('  --global-var=NAME=VALUE      Declare @NAME before the file (repeatable); the file can override it.');
+    console.log('  --modify-var=NAME=VALUE      Declare @NAME after the file (repeatable); it overrides the file.');
     console.log('');
     console.log('This release intentionally supports a smaller CLI surface.');
     console.log('Browser compilation, legacy plugin flags, and lint-only mode are not supported.');

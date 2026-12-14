@@ -297,6 +297,24 @@ try {
     assert.equal(urlArgs.code, 0, urlArgs.stderr);
     assert.match(urlArgs.stdout, /url\(img\.png\?v=9\)/, '--url-args appends the query');
 
+    // --global-var declares a variable before the file, --modify-var after it;
+    // both repeat, and the name ends at the first `=`.
+    const varsInput = '@size: 1px;\n.a { color: @tone; width: @size; content: @q; }\n';
+    const globalVar = await runLessc(['--global-var=tone=red', '--global-var=q="a=b"', '-'], varsInput);
+    assert.equal(globalVar.code, 0, globalVar.stderr);
+    assert.match(globalVar.stdout, /color: red;/, '--global-var supplies a variable the file reads');
+    assert.match(globalVar.stdout, /content: "a=b";/, '--global-var keeps `=` inside the value');
+    const modifyVar = await runLessc(
+        ['--global-var=tone=red', '--global-var=q=x', '--modify-var=tone=blue', '--modify-var=size=3px', '-'],
+        varsInput
+    );
+    assert.equal(modifyVar.code, 0, modifyVar.stderr);
+    assert.match(modifyVar.stdout, /color: blue;/, '--modify-var overrides a global variable');
+    assert.match(modifyVar.stdout, /width: 3px;/, '--modify-var overrides the file\'s own variable');
+    const badVar = await runLessc(['--modify-var=tone', '-'], varsInput);
+    assert.equal(badVar.code, 1, '--modify-var without NAME=VALUE must fail');
+    assert.match(badVar.stderr, /expects NAME=VALUE/);
+
     const rootpath = await runLessc(['--rootpath=/cdn/', urlInput]);
     assert.equal(rootpath.code, 0, rootpath.stderr);
     assert.match(rootpath.stdout, /url\(\/cdn\/img\.png\)/, '--rootpath prepends to url() references');

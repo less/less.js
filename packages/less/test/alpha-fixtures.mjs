@@ -69,34 +69,14 @@ const skippedFixtures = new Map([
     ['tests-config/3rd-party/bootstrap4.less', 'broad third-party fixture; keep out of config smoke progression'],
     ['tests-config/debug/linenumbers.less', 'debug output fixture; no expected CSS in upstream fixture'],
     ['tests-config/filemanagerPlugin/filemanager.less', 'custom Less file manager plugin hook ABI is a deliberate non-goal in v5 (jess ledger A12)'],
-    ['tests-config/globalVars/extended.less', 'globalVars injection is not alpha-supported'],
-    ['tests-config/globalVars/simple.less', 'globalVars injection is not alpha-supported'],
-    ['tests-config/include-path/include-path.less', 'data-uri() and image-size() file helpers are not alpha-supported'],
-    ['tests-config/include-path-string/include-path-string.less', 'data-uri() file helper is not alpha-supported'],
     ['tests-config/include-path/import-test-e.less', 'helper imported by include-path fixture; no expected CSS'],
     ['tests-config/import-redirect/import-redirect.less', 'no expected CSS in upstream fixture'],
     ['tests-config/js-type-errors/js-type-error.less', 'expected error fixture, not render-to-CSS fixture'],
-    ['tests-config/math-always/mixins-guards.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-always/no-sm-operations.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-parens-division/media-math.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-parens-division/mixins-args.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-parens-division/new-division.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-parens-division/parens.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-strict/css.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-strict/media-math.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-strict/mixins-args.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/math-strict/parens.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/modifyVars/extended.less', 'modifyVars injection is not alpha-supported'],
     ['tests-config/no-js-errors/no-js-errors.less', 'expected error fixture, not render-to-CSS fixture'],
     ['tests-config/postProcessorPlugin/postProcessor.less', 'Less postprocessor plugin hook ABI is a deliberate non-goal in v5 (jess ledger A12)'],
     ['tests-config/preProcessorPlugin/preProcessor.less', 'Less preprocessor plugin hook ABI is a deliberate non-goal in v5 (jess ledger A12)'],
-    ['tests-config/process-imports/google.less', 'processImports URL import removal is not alpha-supported'],
-    ['tests-config/rewrite-urls-all/rewrite-urls-all.less', 'URL rewriting is not alpha-supported'],
-    ['tests-config/rewrite-urls-local/rewrite-urls-local.less', 'URL rewriting is not alpha-supported'],
     ['tests-config/root-registry/file.less', 'no expected CSS in upstream fixture'],
     ['tests-config/root-registry/root.less', 'no expected CSS in upstream fixture'],
-    ['tests-config/rootpath-rewrite-urls-all/rootpath-rewrite-urls-all.less', 'URL rootpath rewriting is not alpha-supported'],
-    ['tests-config/rootpath-rewrite-urls-local/rootpath-rewrite-urls-local.less', 'URL rootpath rewriting is not alpha-supported'],
     ['tests-config/strict-imports/imported.less', 'helper imported by strict-imports fixture; no expected CSS'],
     ['tests-config/sourcemaps/basic.less', 'source-map artifacts are gated by test/alpha-sourcemaps.mjs; this config-only fixture has no plain .css golden to byte-compare'],
     ['tests-config/sourcemaps/custom-props.less', 'source-map artifacts are gated by test/alpha-sourcemaps.mjs; this config-only fixture has no plain .css golden to byte-compare'],
@@ -111,41 +91,51 @@ const skippedFixtures = new Map([
 const selectedSkippedCount = [...skippedFixtures.keys()].filter(fixtureMatches).length;
 
 const expectedFailureFixtures = new Map([
-    ['tests-unit/import/import-reference.less', 'reference import filtering leaves extra at-rules'],
-    ['tests-unit/import/import.less', '@plugin executes; renders but differs from the Less 4 golden (root-@import placement, numeric precision). v5 intentionally does NOT merge nested @media (nesting is preserved by design), so that is not a gap'],
-    ['tests-unit/urls/urls.less', 'renders but CSS @import placement and multiline function formatting differ from Less'],
-    ['tests-config/sourcemaps-basepath/sourcemaps-basepath.less', 'map is produced (gated by test/alpha-sourcemaps.mjs) but its source-path normalization/embedded-sources do not byte-match the 4.x golden yet'],
-    ['tests-config/sourcemaps-include-source/sourcemaps-include-source.less', 'map is produced (gated by test/alpha-sourcemaps.mjs) but its source-path normalization/embedded-sources do not byte-match the 4.x golden yet'],
-    ['tests-config/sourcemaps-rootpath/sourcemaps-rootpath.less', 'map is produced (gated by test/alpha-sourcemaps.mjs) but its source-path normalization/embedded-sources do not byte-match the 4.x golden yet'],
-    ['tests-unit/mixins/mixins.less', 'same-named nested ruleset resolves the outer .recursion() mixin; remaining mismatch is fixture-local collapseNesting=false rendering'],
-    ['tests-unit/property-name-interp/property-name-interp.less', 'deprecated dash-only @- and @{-} variable names are rejected'],
-    ['tests-unit/plugin-module/plugin-module.less', 'legacy CommonJS @plugin graph with require() is not supported by the optional JS runtime'],
-    ['tests-unit/plugin-preeval/plugin-preeval.less', 'legacy tree visitor ABI is not supported'],
-    ['tests-unit/plugin/plugin.less', '@plugin scripts execute; the Less 4 golden uses the deprecated registerPlugin/(option) lifecycle and flattened output. v5 intentionally does NOT merge nested @media (nesting is preserved by design), so that is not a gap'],
-    ['tests-unit/parser-slashed-combinator/parser-slashed-combinator.less', 'slashed combinator not yet supported'],
-    ['tests-unit/permissive-parse/permissive-parse.less', 'permissive legacy parser corners are not alpha-supported'],
-    ['tests-unit/media/media.less', 'top-level bare @var at-rule preludes are rejected'],
-    ['tests-unit/at-rule-variable-deprecated/at-rule-variable-deprecated.less', 'bare @variable references in at-rule structural positions are rejected in Less 5 alpha']
+    ['tests-unit/import/import.less', 'its @plugin needs the @jesscss/plugin-js peer, which this gate does not install, so loading is refused with plugin/load-failed'],
+    ['tests-unit/urls/urls.less', 'intended v5 divergence: `.add_an_import("file.css")` interpolates a compile-time import target, which is resolved as a Less import and reported missing (import/not-found)'],
+    ['tests-unit/property-name-interp/property-name-interp.less', 'open, awaiting an owner ruling: a variable value\'s trailing `/* foo */` is not written where `@{p}@{p}` splices it'],
+    ['tests-unit/plugin/plugin.less', 'intended v5 divergence: the `@plugin (option)` / registerPlugin/setOptions lifecycle is not built (jess ledger A9, A12); here loading already stops at plugin/load-failed because the @jesscss/plugin-js peer is not installed'],
+    ['tests-unit/parser-slashed-combinator/parser-slashed-combinator.less', 'intended v5 divergence: a slashed combinator is not a selector (jess ledger G37); every case is commented out, so v5 writes nothing where the golden has a stray newline'],
+    ['tests-unit/permissive-parse/permissive-parse.less', 'intended v5 divergence: a bare `@var` in an at-rule prelude is rejected; write `@{var}` (jess ledger P7)'],
+    ['tests-unit/media/media.less', 'golden lags v5: escaped `~"2/1"` prints as written (`2/1`); parenthesized math in a media feature computes (`61px`), as in tests-config/math/*/media-math.css; a mixin-placed nested @media is indented (jess ledger F10)'],
+    ['tests-unit/at-rule-variable-deprecated/at-rule-variable-deprecated.less', 'bare @variable references in at-rule structural positions are rejected in Less 5 alpha (jess ledger P7)'],
+    ['tests-config/math-always/no-sm-operations.less', 'intended v5 divergence: the digit-led variable name `@3` is rejected (owner 2026-10-09: not an at-keyword, CSS Syntax 3 4.3.1)'],
+    ['tests-config/math-parens-division/new-division.less', 'intended v5 divergence: the `./` division operator was removed, so `c: 2px ./ 2` is a parse error'],
+    ['tests-config/math-parens-division/mixins-args.less', 'golden lags v5: a slash is written spaced (`2px / 5px`, jess ledger P33); `extract()` counts the argument `and again` as one item (awaiting owner, jess#351)'],
+    ['tests-config/math-strict/mixins-args.less', 'golden lags v5: a slash is written spaced (`2px / 5px`, jess ledger P33); `extract()` counts the argument `and again` as one item (awaiting owner, jess#351)'],
+    ['tests-config/math-strict/css.less', 'golden lags v5: `alpha(opacity=100)` is an ordinary call with a comparison, `alpha(false)` (jess ledger V11); un-operated `+2.2em` is kept (V1); `!important` spacing and the split `.misc` rule await the owner (jess#351)']
 ]);
 
 const expectedFailureDiagnosticCodes = new Map([
-    ['tests-unit/import/import.less', 'plugin/load-failed']
+    ['tests-unit/import/import.less', 'plugin/load-failed'],
+    ['tests-unit/plugin/plugin.less', 'plugin/load-failed'],
+    ['tests-unit/urls/urls.less', 'import/not-found'],
+    ['tests-unit/permissive-parse/permissive-parse.less', 'parse/unsupported-bare-variable-interpolation'],
+    ['tests-unit/at-rule-variable-deprecated/at-rule-variable-deprecated.less', 'parse/unsupported-bare-variable-interpolation'],
+    ['tests-config/math-always/no-sm-operations.less', 'parse/unsupported-variable-name'],
+    ['tests-config/math-parens-division/new-division.less', 'parse/syntax-error']
+]);
+
+/* Fixtures whose golden is the flattened output, gated at collapseNesting:true regardless of the directory default (as jess all-less.test.ts does). */
+const collapseNestingTrueFixtures = new Set([
+    'tests-unit/import/import-reference.less',
+    'tests-unit/mixins/mixins.less'
 ]);
 
 const expectedErrorPasses = new Map([
     ['tests-error/eval/ampersand-merge-template-invalid.less', 'accepted divergence: text prints as written (owner ruling 2026-10-09), so a merge template whose parent is escaped comma-list text renders that text instead of erroring'],
-    ['tests-error/eval/color-func-invalid-color-2.less', 'color function argument errors are not emitted yet'],
-    ['tests-error/eval/color-func-invalid-color.less', 'color function argument errors are not emitted yet'],
-    ['tests-error/eval/percentage-css-var.less', 'function argument type errors are not emitted yet'],
-    ['tests-error/eval/percentage-non-number-argument.less', 'function argument type errors are not emitted yet'],
+    ['tests-error/eval/color-func-invalid-color-2.less', 'accepted divergence: variables are lazy (jess ledger R1), and nothing reads @base-color, so its darken() never runs'],
+    ['tests-error/eval/color-func-invalid-color.less', 'accepted divergence: a function that cannot compute is preserved as written, never an error, by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/percentage-css-var.less', 'accepted divergence: a built-in is its CSS form over a browser-only input, `calc(var(--x) * 100%)` (jess CSS-NATIVE-BUILTINS Q8, ledger V38)'],
+    ['tests-error/eval/percentage-non-number-argument.less', 'accepted divergence: a slash written in place converts where the parameter takes a number, `94.11764706%` (owner 2026-10-30, jess ledger P35)'],
     ['tests-error/eval/recursive-variable.less', 'accepted divergence: variables are lazy, and nothing reads the self-reading @bodyColor, so it is never evaluated; read, it is unbound'],
-    ['tests-error/eval/svg-gradient1.less', 'svg-gradient argument validation errors are not emitted yet'],
-    ['tests-error/eval/svg-gradient2.less', 'svg-gradient argument validation errors are not emitted yet'],
-    ['tests-error/eval/svg-gradient3.less', 'svg-gradient argument validation errors are not emitted yet'],
-    ['tests-error/eval/svg-gradient4.less', 'svg-gradient argument validation errors are not emitted yet'],
-    ['tests-error/eval/svg-gradient5.less', 'svg-gradient argument validation errors are not emitted yet'],
-    ['tests-error/eval/svg-gradient6.less', 'svg-gradient argument validation errors are not emitted yet'],
-    ['tests-error/eval/unit-function.less', 'unit() argument validation errors are not emitted yet']
+    ['tests-error/eval/svg-gradient1.less', 'accepted divergence: a function that cannot compute is preserved as written by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/svg-gradient2.less', 'accepted divergence: a function that cannot compute is preserved as written by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/svg-gradient3.less', 'accepted divergence: a function that cannot compute is preserved as written by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/svg-gradient4.less', 'accepted divergence: a function that cannot compute is preserved as written by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/svg-gradient5.less', 'accepted divergence: a function that cannot compute is preserved as written by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/svg-gradient6.less', 'accepted divergence: a function that cannot compute is preserved as written by default (jess ledger C17); functionMode \'error\' rejects it'],
+    ['tests-error/eval/unit-function.less', 'accepted divergence: a slash written in place converts where the parameter takes a number, `5rem` (owner 2026-10-30, jess ledger P35)']
 ]);
 
 const expectedMissingWarnings = new Map([
@@ -353,12 +343,12 @@ async function getTestCases(lessFile) {
             label: output.file ? `${relative} (${outputName})` : relative,
             lessFile,
             expectedFile,
-            options: renderOptions(config.lessOptions, output)
+            options: renderOptions(config.lessOptions, collapseNestingTrueFixtures.has(relative) ? { ...output, collapseNesting: true } : output, relative)
         });
     }
 
     if (cases.length === 0) {
-        const fallback = path.join(path.dirname(lessFile), `${baseName}.css`);
+        const fallback = path.join(testDataRoot, relative.replace(/^tests-config\/math-([^/]+)\//, 'tests-config/math/$1/').replace(/\.less$/, '.css'));
         if (!existsSync(fallback)) {
             throw new Error(`No expected output CSS found for ${lessFile}`);
         }
@@ -366,19 +356,24 @@ async function getTestCases(lessFile) {
             label: relative,
             lessFile,
             expectedFile: fallback,
-            options: renderOptions(config.lessOptions, { collapseNesting: true })
+            options: renderOptions(config.lessOptions, { collapseNesting: true }, relative)
         });
     }
 
     return cases;
 }
 
-function renderOptions(lessOptions, output) {
+function renderOptions(lessOptions, output, relative) {
     const options = {
         ...lessOptions,
         filename: undefined,
         plugins: [fixtureFunctionPlugin, ...(lessOptions.plugins || [])]
     };
+    // The upstream runner names each map after the fixture's path in the corpus; the golden's annotation carries it.
+    const sourceMap = lessOptions.sourceMap;
+    if (sourceMap && typeof sourceMap === 'object' && !sourceMap.sourceMapFileInline && !sourceMap.sourceMapOutputFilename) {
+        options.sourceMap = { ...sourceMap, sourceMapOutputFilename: relative.replace(/\.less$/, '.css') };
+    }
     if (Object.prototype.hasOwnProperty.call(output, 'collapseNesting')) {
         options.collapseNesting = output.collapseNesting === true;
     }

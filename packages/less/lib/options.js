@@ -3,13 +3,11 @@
  * @module less/lib/options
  */
 
-import lessPlugin from '@jesscss/plugin-less';
+import lessPlugin, { prepareLessRootSource } from '@jesscss/plugin-less';
 import { lessCompatPlugin } from '@jesscss/plugin-less-compat';
 import { logger } from './logger.js';
 
 const unsupportedAlphaOptions = new Map([
-  ['globalVars', 'global variable injection is not supported'],
-  ['modifyVars', 'modify-var injection is not supported'],
   ['javascriptEnabled', 'JavaScript evaluation is not supported'],
 ]);
 
@@ -106,7 +104,7 @@ function resolveSourceMap(opts) {
 /**
  * Map Less render options to Jess compiler config.
  * @param {import('./options.js').LessRenderOptions} [options] Less-style options
- * @returns {{ configOptions: object, filePath?: string }}
+ * @returns {{ configOptions: object, filePath?: string, sourceOptions: { less?: Record<string, unknown> } }}
  */
 export function createLessOptions(options) {
   const opts = options || {};
@@ -179,7 +177,37 @@ export function createLessOptions(options) {
     language: {},
   };
 
-  return { configOptions, filePath };
+  return { configOptions, filePath, sourceOptions: resolveSourceOptions(opts) };
+}
+
+/**
+ * The options that add text around the entry source: `banner` and `globalVars`
+ * before it, `modifyVars` after it (`prepareLessRootSource` in
+ * `@jesscss/plugin-less`). They go in the per-render config, not the cached
+ * compiler's, so a new set of variables never makes a new compiler.
+ * @param {import('./options.js').LessRenderOptions} opts
+ * @returns {{ less?: Record<string, unknown> }}
+ */
+function resolveSourceOptions(opts) {
+  const less = {};
+  for (const key of ['banner', 'globalVars', 'modifyVars']) {
+    if (opts[key] != null) less[key] = opts[key];
+  }
+  return Object.keys(less).length > 0 ? { less } : {};
+}
+
+/**
+ * The compiler's `prepareSource` hook: `banner`/`globalVars` before the entry
+ * file, `modifyVars` after it. A diagnostic in the file still reports its
+ * position in the file as written; one in the added text says so. With nothing
+ * to add, the source is returned as-is so a render without these options parses
+ * exactly as before.
+ * @param {string} source
+ * @param {{ language?: string, activeOptions: Record<string, unknown> }} context
+ */
+export function prepareEntrySource(source, context) {
+  const prepared = prepareLessRootSource(source, context);
+  return prepared.sourceOffset === 0 && prepared.source === source ? source : prepared;
 }
 
 /**
@@ -224,4 +252,4 @@ export function mapRenderResult(result, options) {
   return out;
 }
 
-export default { createLessOptions, getCompilerCacheKey, mapRenderResult };
+export default { createLessOptions, getCompilerCacheKey, mapRenderResult, prepareEntrySource };

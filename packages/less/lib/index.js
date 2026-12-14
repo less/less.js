@@ -91,12 +91,12 @@ function render(input, options = {}, callback) {
     options = {};
   }
   const promise = (async () => {
-    const { configOptions, filePath } = createLessOptions(options, { source: input });
+    const { configOptions, filePath, sourceOptions } = createLessOptions(options, { source: input });
     const compiler = getCompiler(configOptions);
 
     const result = await compiler.renderToResult(
       { source: input, filePath, language: 'less', extension: '.less' },
-      { ...configOptions, suppressWarnings: true }
+      { ...configOptions, language: sourceOptions, suppressWarnings: true }
     );
 
     if (result.errors?.length) {
@@ -124,10 +124,10 @@ function render(input, options = {}, callback) {
  */
 async function renderFile(filePath, options = {}) {
   const source = await readFile(filePath, 'utf8');
-  const { configOptions } = createLessOptions(options, { source });
+  const { configOptions, sourceOptions } = createLessOptions(options, { source });
   const compiler = getCompiler(configOptions);
 
-  const result = await compiler.renderToResult(filePath, { ...configOptions, suppressWarnings: true });
+  const result = await compiler.renderToResult(filePath, { ...configOptions, language: sourceOptions, suppressWarnings: true });
   if (result.errors?.length) {
     throw createRenderErrorFromJessDiagnostic(result, filePath);
   }

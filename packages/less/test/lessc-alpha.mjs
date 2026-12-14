@@ -100,14 +100,12 @@ await realpath(compilerEntrypoint);
         [{ collapseNesting: 'native', compress: true, sourceMap: true }],
         'collapseNesting + compress + sourceMap combine in one entry'
     );
-    // globalVars / modifyVars / javascriptEnabled stay rejected.
-    for (const option of ['globalVars', 'modifyVars', 'javascriptEnabled']) {
-        assert.throws(
-            () => createLessOptions({ [option]: option === 'javascriptEnabled' ? true : {} }),
-            new RegExp(`${option} is not supported`),
-            `${option} still rejected`
-        );
-    }
+    // javascriptEnabled stays rejected.
+    assert.throws(
+        () => createLessOptions({ javascriptEnabled: true }),
+        /javascriptEnabled is not supported/,
+        'javascriptEnabled still rejected'
+    );
 
     // 'native' groups child branches of equal specificity in one :is() and
     // distributes branches of different specificity; 'compact' folds them all.

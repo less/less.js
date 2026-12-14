@@ -14,9 +14,10 @@ const testDataRoot = path.resolve(packageRoot(), '..', 'test-data', 'tests-unit'
 // documented under "Implemented" and each rejected one under "Intentionally
 // not", so a support change that doesn't update the public status page — or that
 // files an option under the wrong heading — fails the suite.
-const REJECTED_OPTIONS = ['globalVars', 'modifyVars', 'javascriptEnabled'];
+const REJECTED_OPTIONS = ['javascriptEnabled'];
 const SUPPORTED_OPTIONS = [
-    'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math'
+    'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math',
+    'globalVars', 'modifyVars'
 ];
 
 const unsupportedForAlpha1 = [
@@ -220,6 +221,49 @@ async function assertOutputApiOptionsSupported() {
     assert.match(rp.css, /url\("\/cdn\/img\/a\.png"\)/, 'rootpath must prepend the path');
 }
 
+async function assertInjectedVariablesSupported() {
+    // globalVars go before the file (the file can override them), modifyVars
+    // after it (they override the file), banner before everything.
+    const result = await less.render('@size: 1px;\n.a { color: @tone; width: @size; }\n', {
+        banner: '/* banner */',
+        globalVars: { tone: 'red', size: '2px' },
+        modifyVars: { tone: 'blue' }
+    });
+    assert.equal(result.css, `/* banner */
+.a {
+  color: blue;
+  width: 1px;
+}
+`);
+
+    // An error in the file reports its line in the file as written, not counted
+    // in the prepended banner and globalVars.
+    await assert.rejects(
+        less.render('.a {\n  color: red;\n  width: @missing;\n}\n', {
+            filename: 'injected.less',
+            banner: '/* one */\n/* two */',
+            globalVars: { a: '1', b: '2' },
+            modifyVars: { c: '3' }
+        }),
+        error => {
+            assert.equal(error.filename, 'injected.less');
+            assert.equal(error.line, 3);
+            assert.equal(error.column, 10);
+            assert.equal(error.jessErrors?.[0]?.note, undefined);
+            return true;
+        }
+    );
+
+    // An error inside the added text is marked as such.
+    await assert.rejects(
+        less.render('.a { color: @tone; }\n', { filename: 'injected.less', globalVars: { tone: '@nope' } }),
+        error => {
+            assert.match(error.jessErrors?.[0]?.note ?? '', /text the compiler added/);
+            return true;
+        }
+    );
+}
+
 async function assertUnitModeSupported() {
     const source = '.x { width: 1px + 3em; }\n';
     // `unitMode` is the option; `strictUnits` is its deprecated boolean alias.
@@ -262,6 +306,7 @@ await assertUnsupportedSyntaxHasPreciseDiagnostic();
 await assertBareStructuralAtRuleVariablesReject();
 await assertUnsupportedApiOptionsReject();
 await assertOutputApiOptionsSupported();
+await assertInjectedVariablesSupported();
 await assertStatusDocInSync();
 await assertUnitModeSupported();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');

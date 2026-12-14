@@ -1,5 +1,13 @@
 ## Change Log
 
+### v5.0.0-alpha.20 (2026-12-14)
+
+#### Changes
+
+- [#4580](https://github.com/less/less.js/pull/4580) chore(alpha): pin Jess 2.0.0-alpha.34 (@matthew-dean)
+- [#4572](https://github.com/less/less.js/pull/4572) chore: release v5.0.0-alpha.19 (@app/github-actions)
+
+
 ### v5.0.0-alpha.19 (2026-11-14)
 
 #### Changes

@@ -142,6 +142,7 @@ export function createLessOptions(options) {
   if (opts.rootpath !== undefined) lessPluginOptions.rootpath = opts.rootpath;
   if (opts.rewriteUrls !== undefined) lessPluginOptions.rewriteUrls = opts.rewriteUrls;
   if (opts.urlArgs !== undefined) lessPluginOptions.urlArgs = opts.urlArgs;
+  if (opts.processImports !== undefined) lessPluginOptions.processImports = opts.processImports;
 
   const plugins = [lessPlugin(lessPluginOptions)];
   if (!skipLessCompat) {
@@ -190,8 +191,24 @@ export function createLessOptions(options) {
  */
 function resolveSourceOptions(opts) {
   const less = {};
-  for (const key of ['banner', 'globalVars', 'modifyVars']) {
-    if (opts[key] != null) less[key] = opts[key];
+  if (opts.banner != null) {
+    if (typeof opts.banner !== 'string') {
+      throw new TypeError(`banner must be a string; got ${typeof opts.banner}`);
+    }
+    less.banner = opts.banner;
+  }
+  for (const key of ['globalVars', 'modifyVars']) {
+    const vars = opts[key];
+    if (vars == null) continue;
+    if (typeof vars !== 'object' || Array.isArray(vars)) {
+      throw new TypeError(`${key} must be an object of variable names to values; got ${Array.isArray(vars) ? 'an array' : typeof vars}`);
+    }
+    for (const [name, value] of Object.entries(vars)) {
+      if (typeof value !== 'string' && typeof value !== 'number') {
+        throw new TypeError(`${key}.${name} must be a string or a number; got ${value === null ? 'null' : typeof value}`);
+      }
+    }
+    less[key] = vars;
   }
   return Object.keys(less).length > 0 ? { less } : {};
 }

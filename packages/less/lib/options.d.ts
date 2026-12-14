@@ -53,6 +53,8 @@ export interface LessRenderOptions {
   sourceMapOutputFilename?: string;
   outputSourceFiles?: boolean;
   disableSourcemapAnnotation?: boolean;
+  /** `false` drops Less `@import` rules instead of processing them; a plain CSS import stays. */
+  processImports?: boolean;
   /** Text written before the entry file. */
   banner?: string;
   /** Variables declared before the entry file, so the file can read and override them. */

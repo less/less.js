@@ -28,7 +28,11 @@ const versionArray = semver.split('.').map((n) => parseInt(n, 10) || 0).slice(0,
  */
 function createRenderError(result) {
   const diagnostic = (result?.errors || [])[0];
-  const error = new Error(diagnostic?.message || 'Less render failed');
+  // A position in text the compiler added (banner/globalVars/modifyVars) is
+  // counted in the prepared text, not the file; the message says so, so a tool
+  // that shows only message + filename:line does not point into the file.
+  const message = diagnostic?.message || 'Less render failed';
+  const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
   error.type = diagnostic?.phase || 'Syntax';
   error.filename = diagnostic?.filePath || 'input';
   error.line = diagnostic?.line || 1;

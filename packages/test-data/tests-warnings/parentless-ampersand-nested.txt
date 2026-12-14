@@ -1,9 +1,9 @@
 [
   {
-    "code": "selector/parentless-ampersand",
+    "code": "selector/parentless-ampersand-combinators",
     "phase": "eval",
-    "message": "Parentless ampersand ignored",
-    "reason": "Selector \"&+&\" uses \"&\" without an available parent selector in this context.",
+    "message": "Parentless ampersand leaves a leading combinator",
+    "reason": "Selector \"& + &\" uses \"&\" without an available parent selector, and without it the selector starts with a combinator.",
     "fix": "Move the selector under a real parent selector, or remove the stray \"&\".",
     "file": {
       "name": "parentless-ampersand-nested.less",
@@ -13,26 +13,6 @@
     "filePath": "{path}parentless-ampersand-nested.less",
     "line": 4,
     "column": 1,
-    "lines": {
-      "3": "}",
-      "4": "& + & {",
-      "5": "  color: blue;"
-    }
-  },
-  {
-    "code": "selector/parentless-ampersand",
-    "phase": "eval",
-    "message": "Parentless ampersand ignored",
-    "reason": "Selector \"&+&\" uses \"&\" without an available parent selector in this context.",
-    "fix": "Move the selector under a real parent selector, or remove the stray \"&\".",
-    "file": {
-      "name": "parentless-ampersand-nested.less",
-      "path": "{path}",
-      "fullPath": "{path}parentless-ampersand-nested.less"
-    },
-    "filePath": "{path}parentless-ampersand-nested.less",
-    "line": 4,
-    "column": 5,
     "lines": {
       "3": "}",
       "4": "& + & {",

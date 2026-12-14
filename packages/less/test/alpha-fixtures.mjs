@@ -138,6 +138,7 @@ const expectedErrorPasses = new Map([
     ['tests-error/eval/color-func-invalid-color.less', 'color function argument errors are not emitted yet'],
     ['tests-error/eval/percentage-css-var.less', 'function argument type errors are not emitted yet'],
     ['tests-error/eval/percentage-non-number-argument.less', 'function argument type errors are not emitted yet'],
+    ['tests-error/eval/recursive-variable.less', 'accepted divergence: variables are lazy, and nothing reads the self-reading @bodyColor, so it is never evaluated; read, it is unbound'],
     ['tests-error/eval/svg-gradient1.less', 'svg-gradient argument validation errors are not emitted yet'],
     ['tests-error/eval/svg-gradient2.less', 'svg-gradient argument validation errors are not emitted yet'],
     ['tests-error/eval/svg-gradient3.less', 'svg-gradient argument validation errors are not emitted yet'],

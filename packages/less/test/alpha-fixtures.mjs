@@ -265,9 +265,45 @@ if (fixtureFilters.length > 0 && files.length === 0 && errorFiles.length === 0 &
     throw new Error(`No alpha fixtures matched: ${fixtureFilters.join(', ')}`);
 }
 
-// A warnings fixture's expectation files say what it must do: a `.txt` lists the
-// diagnostic codes it reports (as warnings, or as the error a render rejects
-// with); a `.css` with no `.txt` is a clean render, byte-identical, no warnings.
+// A warnings fixture's expectation files say what it must do:
+// - a `.txt` and no `.css`: the render REJECTS with exactly the `.txt` codes;
+// - a `.txt` and a `.css`: it renders, warns exactly the `.txt` codes, and
+//   matches the `.css` byte for byte;
+// - a `.css` and no `.txt`: it renders with no diagnostics and matches the `.css`.
+// Returns why the outcome does not meet that, or undefined when it does.
+function judgeWarningFixture(file, expectedCodes, expectedCss, outcome) {
+    const codes = (diagnostics) => (diagnostics || []).map(diagnostic => diagnostic?.code).join(', ') || 'none';
+    if (expectedCodes === undefined && expectedCss === undefined) {
+        return `${file} has no .txt or .css expectation`;
+    }
+    if (expectedCss === undefined) {
+        if (!outcome.error) {
+            return `${file} rendered (warnings: ${codes(outcome.warnings)}); its .txt with no .css expects a rejection with ${expectedCodes.join(', ')}`;
+        }
+        const got = codes(outcome.error.jessErrors);
+        return got === expectedCodes.join(', ') ? undefined : `${file} rejected with ${got}; expected ${expectedCodes.join(', ')}`;
+    }
+    if (outcome.error) {
+        return `${file} rejected with ${codes(outcome.error.jessErrors)}; its .css expects it to render`;
+    }
+    if (outcome.css !== expectedCss) {
+        return `${file} does not render byte-identically to its .css`;
+    }
+    const got = codes(outcome.warnings);
+    const want = codes((expectedCodes || []).map(code => ({ code })));
+    return got === want ? undefined : `${file} warned ${got}; expected ${want}`;
+}
+
+// The judge itself: each former false pass must fail.
+assert.ok(judgeWarningFixture('w', ['x/y'], 'a {}', { error: { jessErrors: [{ code: 'x/y' }] } }), 'an error where a warning is expected fails');
+assert.ok(judgeWarningFixture('e', ['x/y'], undefined, { css: 'a {}', warnings: [{ code: 'x/y' }] }), 'a warning where an error is expected fails');
+assert.ok(judgeWarningFixture('c', undefined, 'a {}', { css: 'b {}', warnings: [] }), 'a .css mismatch fails');
+assert.ok(judgeWarningFixture('c', ['x/y'], 'a {}', { css: 'b {}', warnings: [{ code: 'x/y' }] }), 'a .css mismatch with warnings fails');
+assert.ok(judgeWarningFixture('w', ['x/y'], 'a {}', { css: 'a {}', warnings: [] }), 'a missing warning fails');
+assert.equal(judgeWarningFixture('w', ['x/y'], 'a {}', { css: 'a {}', warnings: [{ code: 'x/y' }] }), undefined);
+assert.equal(judgeWarningFixture('e', ['x/y'], undefined, { error: { jessErrors: [{ code: 'x/y' }] } }), undefined);
+assert.equal(judgeWarningFixture('c', undefined, 'a {}', { css: 'a {}', warnings: [] }), undefined);
+
 for (const file of warningFiles) {
     const fixturePath = path.join(testDataRoot, file);
     const txtFile = fixturePath.replace(/\.less$/, '.txt');
@@ -275,44 +311,42 @@ for (const file of warningFiles) {
     const expectedCodes = existsSync(txtFile)
         ? JSON.parse(readFileSync(txtFile, 'utf8')).map(diagnostic => diagnostic.code)
         : undefined;
+    const expectedCss = existsSync(cssFile) ? readFileSync(cssFile, 'utf8') : undefined;
+    let outcome;
     try {
         const result = await withFixtureTimeout(file, () => less.renderFile(fixturePath, { collapseNesting: true }));
-        const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-        if (!expectedCodes && existsSync(cssFile)) {
-            assert.equal(result.css, readFileSync(cssFile, 'utf8'), `${file} should render byte-identically`);
-            assert.deepEqual(warnings.map(warning => warning?.code), [], `${file} should render without diagnostics`);
-            passed += 1;
+        outcome = { css: result.css, warnings: Array.isArray(result.warnings) ? result.warnings : [] };
+    } catch (error) {
+        if (isFixtureTimeout(error)) {
+            failures.push(`${file}\n${formatError(error)}`);
             continue;
         }
-        if (expectedCodes && warnings.length > 0) {
-            assert.deepEqual(warnings.map(warning => warning?.code), expectedCodes, `${file} warning codes`);
-        }
-        if (warnings.length > 0) {
-            if (expectedMissingWarnings.has(file)) {
-                failures.push(`${file} now emits warnings; remove expected warning gap: ${expectedMissingWarnings.get(file)}`);
-            } else {
-                warned += 1;
-            }
-            continue;
-        }
-        if (expectedMissingWarnings.has(file)) {
+        outcome = { error };
+    }
+    const failure = judgeWarningFixture(file, expectedCodes, expectedCss, outcome);
+    if (expectedMissingWarnings.has(file)) {
+        if (failure) {
             expectedWarningMissing += 1;
         } else {
-            failures.push(`${file} rendered without warnings`);
+            failures.push(`${file} now meets its expectation; remove expected warning gap: ${expectedMissingWarnings.get(file)}`);
         }
-    } catch (error) {
-        const errorCodes = error?.jessErrors?.map?.(diagnostic => diagnostic?.code);
-        if (expectedCodes && errorCodes && !isFixtureTimeout(error)) {
-            try {
-                assertForwardedJessDiagnostic(error);
-                assert.deepEqual(errorCodes, expectedCodes, `${file} error codes`);
-                errored += 1;
-            } catch (assertionError) {
-                failures.push(`${file}\n${formatError(assertionError)}`);
-            }
-            continue;
+        continue;
+    }
+    if (failure) {
+        failures.push(failure);
+        continue;
+    }
+    if (outcome.error) {
+        try {
+            assertForwardedJessDiagnostic(outcome.error);
+            errored += 1;
+        } catch (assertionError) {
+            failures.push(`${file}\n${formatError(assertionError)}`);
         }
-        failures.push(`${file} rejected while checking warnings\n${formatError(error)}`);
+    } else if (outcome.warnings.length > 0) {
+        warned += 1;
+    } else {
+        passed += 1;
     }
 }
 

@@ -212,7 +212,9 @@ for (const file of files) {
                 failures.push(`${testCase.label}\n${formatError(error)}`);
                 continue;
             }
-            if (expectedFailureReason) {
+            // A fixture with an expected diagnostic code is excused only by that
+            // code (checked above); a wrong error or a clean render is a failure.
+            if (expectedFailureReason && !expectedDiagnosticCode) {
                 expectedFailed += 1;
                 continue;
             }

@@ -172,7 +172,7 @@ function packTemporaryLess(packDir) {
   // Listed from the tarball itself, so npm's --json output shape does not matter.
   const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' });
   assert(listing.status === 0, `Unable to list ${tarball}: ${listing.error?.message ?? listing.stderr}`);
-  const packedFiles = new Set(listing.stdout.split('\n').filter(Boolean).map((entry) => entry.replace(/^package\//, '')));
+  const packedFiles = new Set(listing.stdout.split(/\r?\n/).filter(Boolean).map((entry) => entry.replace(/^package\//, '')));
   const targets = [manifest.main, manifest.unpkg, manifest.jsdelivr];
   const collectTargets = (value) => {
     if (typeof value === 'string') {

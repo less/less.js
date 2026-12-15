@@ -165,10 +165,14 @@ function packTemporaryLess(packDir) {
     `${optionalScriptPluginPeer} must be declared as an optional peer at ${expectedJessVersion}`);
   assert(manifest.peerDependenciesMeta?.[optionalScriptPluginPeer]?.optional === true,
     `${optionalScriptPluginPeer} peer dependency must be marked optional`);
-  const packOutput = run('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', packDir], tempLessDir);
+  run('npm', ['pack', '--ignore-scripts', '--pack-destination', packDir], tempLessDir);
+  const tarball = findPackedTarball(packDir, 'less');
   // Every file the manifest points at ships: main, the CDN entries (the browser
   // dev build), and each export target (the browser-condition module included).
-  const packedFiles = new Set(JSON.parse(packOutput.stdout)[0].files.map((file) => file.path));
+  // Listed from the tarball itself, so npm's --json output shape does not matter.
+  const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' });
+  assert(listing.status === 0, `Unable to list ${tarball}: ${listing.error?.message ?? listing.stderr}`);
+  const packedFiles = new Set(listing.stdout.split('\n').filter(Boolean).map((entry) => entry.replace(/^package\//, '')));
   const targets = [manifest.main, manifest.unpkg, manifest.jsdelivr];
   const collectTargets = (value) => {
     if (typeof value === 'string') {
@@ -184,7 +188,6 @@ function packTemporaryLess(packDir) {
   }
   assert(packedFiles.has('dist/less-browser-dev.js') && packedFiles.has('lib/browser-unsupported.cjs'),
     'Packed Less must ship the browser dev build and the browser-condition module');
-  const tarball = findPackedTarball(packDir, 'less');
   const packed = readPackedManifest(tarball);
   assert(packed.version === manifest.version, `Packed Less version is ${packed.version}, expected ${manifest.version}`);
   for (const name of lessJessDependencies) {

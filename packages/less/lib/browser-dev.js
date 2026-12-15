@@ -14,7 +14,8 @@
  * come from a plain `window.less` object set before the script. Once the DOM is
  * ready it compiles the page's `<link rel="stylesheet/less">` and
  * `<style type="text/less">` sheets; `less.modifyVars(vars)` /
- * `less.refresh(reload, modifyVars)` recompile them.
+ * `less.refresh(reload, modifyVars)` recompile them. The vars options and
+ * `less.modifyVars()` warn once per page that they are development-only here.
  *
  * @module less/browser-dev
  */
@@ -52,6 +53,22 @@ function createRenderError(result, filename) {
   return error;
 }
 
+let warnedDevOnly = false;
+
+/** Once per page: the vars options (and `less.modifyVars()`) are development-only here. */
+function warnDevOnly() {
+  if (!warnedDevOnly) {
+    warnedDevOnly = true;
+    console.warn(
+      'Less: the modifyVars and globalVars options and less.modifyVars() work only in this development '
+      + 'build, not in production. Compile ahead of time, and use @expose for values that change at runtime.'
+    );
+  }
+}
+
+/** @param {unknown} vars */
+const hasVars = (vars) => vars != null && typeof vars === 'object' && Object.keys(vars).length > 0;
+
 /**
  * Render Less source to CSS. Mirrors the Less 4.x API: `options` and `callback`
  * are both optional, `callback` may be passed as the second argument, and the
@@ -68,6 +85,9 @@ function render(input, options, callback) {
     options = {};
   }
   options = options || {};
+  if (hasVars(options.modifyVars) || hasVars(options.globalVars)) {
+    warnDevOnly();
+  }
   const promise = (async () => {
     const { configOptions, sourceOptions } = createLessOptions(options);
     // ponytail: fresh Compiler per call — no defaultPlugins hook, so no
@@ -96,30 +116,39 @@ const pageOptions =
 
 /** Each page Less sheet → the `<style>` holding its CSS, so a recompile replaces it. */
 const outputs = new Map();
-let warnedDevOnly = false;
+
+/** The vars of the last `modifyVars()` / `refresh(reload, vars)`; each call replaces them. */
+let currentVars;
 
 /** Bumped by each `refresh`; only the newest refresh writes its CSS. */
 let generation = 0;
 
+const hasDocument = typeof document !== 'undefined' && typeof document.querySelectorAll === 'function';
+const ready = hasDocument && document.readyState === 'loading'
+  ? new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
+  : Promise.resolve();
+
 /**
  * @param {Element} sheet
- * @param {Record<string, string|number>} [modifyVars]
  * @param {number} current the `generation` of the refresh compiling it
  */
-async function compileSheet(sheet, modifyVars, current) {
+async function compileSheet(sheet, current) {
   const isLink = sheet.tagName === 'LINK';
   const filename = isLink ? sheet.href : String(window.location.href).replace(/#.*$/, '');
   let input = sheet.textContent;
+  const options = { ...pageOptions, filename };
   if (isLink) {
     const response = await fetch(filename);
     if (!response.ok) {
       throw new Error(`could not load ${filename}: ${response.status}`);
     }
     input = await response.text();
+    // The CSS moves from the sheet's URL into the page: relative url()s resolve
+    // against the sheet's own directory.
+    options.rootpath = pageOptions.rootpath ?? new URL('.', filename).href;
   }
-  const options = { ...pageOptions, filename };
-  if (modifyVars) {
-    options.modifyVars = { ...pageOptions.modifyVars, ...modifyVars };
+  if (currentVars) {
+    options.modifyVars = { ...pageOptions.modifyVars, ...currentVars };
   }
   const { css } = await render(input, options);
   if (current !== generation) {
@@ -128,6 +157,9 @@ async function compileSheet(sheet, modifyVars, current) {
   let style = outputs.get(sheet);
   if (!style) {
     style = document.createElement('style');
+    if (sheet.media) {
+      style.media = sheet.media;
+    }
     sheet.after(style);
     outputs.set(sheet, style);
   }
@@ -135,25 +167,25 @@ async function compileSheet(sheet, modifyVars, current) {
 }
 
 /**
- * Recompile every Less sheet on the page (Less 4.x `less.refresh`). There is no
- * file cache, so `reload` changes nothing. One sheet's error does not stop the
- * others: each is logged, and the Promise rejects with the first once all are done.
- * When calls overlap, only the newest one's CSS is written.
+ * Recompile every Less sheet on the page (Less 4.x `less.refresh`), once the DOM
+ * is ready. There is no file cache, so `reload` changes nothing. `modifyVars`,
+ * when given, replaces the current vars (merged over `window.less.modifyVars`);
+ * every refresh, the page-load one included, compiles with them. One sheet's
+ * error does not stop the others: each is logged, and the Promise rejects with
+ * the first once all are done. When calls overlap, only the newest one's CSS is
+ * written.
  * @param {boolean} [_reload]
- * @param {Record<string, string|number>} [modifyVars] merged over `window.less.modifyVars`
+ * @param {Record<string, string|number>} [modifyVars]
  */
 async function refresh(_reload, modifyVars) {
-  if (modifyVars && !warnedDevOnly) {
-    warnedDevOnly = true;
-    console.warn(
-      'Less: in-browser compiling and less.modifyVars() are for development only. '
-      + 'For production, compile ahead of time and use @expose for values that change at runtime.'
-    );
+  if (modifyVars) {
+    currentVars = modifyVars;
   }
+  await ready;
   const current = ++generation;
   const startTime = new Date();
   const sheets = [...document.querySelectorAll('link[rel="stylesheet/less"][href], style[type="text/less"]')];
-  const results = await Promise.allSettled(sheets.map((sheet) => compileSheet(sheet, modifyVars, current)));
+  const results = await Promise.allSettled(sheets.map((sheet) => compileSheet(sheet, current)));
   const failures = results.filter((r) => r.status === 'rejected').map((r) => r.reason);
   for (const error of failures) {
     console.error(error);
@@ -165,9 +197,10 @@ async function refresh(_reload, modifyVars) {
   return { startTime, endTime, totalMilliseconds: endTime - startTime, sheets: sheets.length };
 }
 
-/** @param {Record<string, string|number>} vars */
+/** @param {Record<string, string|number>} vars replaces the vars of any earlier call */
 function modifyVars(vars) {
-  return refresh(true, vars);
+  warnDevOnly();
+  return refresh(true, vars || {});
 }
 
 const less = {
@@ -177,10 +210,7 @@ const less = {
   modifyVars,
 };
 
-if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
-  const ready = document.readyState === 'loading'
-    ? new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
-    : Promise.resolve();
+if (hasDocument) {
   less.pageLoadFinished = ready.then(() => refresh());
   // Errors are already logged per sheet; do not also report an unhandled rejection.
   less.pageLoadFinished.catch(() => {});

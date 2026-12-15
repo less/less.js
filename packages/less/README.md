@@ -71,16 +71,28 @@ with Node (`less` / `lessc`); for values that change at runtime, use `@expose`.
 
 For development, the package ships a browser build, `dist/less-browser-dev.js`
 (also what the unpkg / jsDelivr URL for `less` serves). It defines `window.less`
-with the Less 4 browser API:
+with a subset of the Less 4 browser API:
 
 - it compiles the page's `<link rel="stylesheet/less" href="…">` and
   `<style type="text/less">` sheets once the DOM is ready, and injects the CSS
-  as a `<style>` next to each one;
+  as a `<style>` next to each one, keeping the sheet's `media`. Relative
+  `url()`s in a linked sheet resolve against the sheet's own URL;
 - options come from a plain `window.less = { … }` object set before the script;
 - `less.render(input, options?, callback?)` compiles a string;
 - `less.modifyVars(vars)` (and `less.refresh()`) recompile the page's sheets,
-  replacing their CSS. `modifyVars()` exists only in this build and warns, once
-  per page, that it is for development only;
+  replacing their CSS. A call before the DOM is ready applies to the first
+  compile.
+
+The `modifyVars` and `globalVars` options, and `less.modifyVars()`, work only in
+this development build, not in production: using any of them warns once per
+page. For values that change at runtime, use `@expose`.
+
+Not carried over from the Less 4 browser build:
+
+- `<style type="text/x-less">` and `<link rel="stylesheet" type="text/less">`
+  are not recognized;
+- `less.modifyVars(vars)` replaces the vars of the previous call instead of
+  adding to them;
 - `@import` inside page sheets is not supported.
 
 ```html
@@ -89,7 +101,8 @@ with the Less 4 browser API:
 ```
 
 Any other browser use of `less` (a bundler resolving `import less from 'less'`
-for the web) gets a module whose `render()` / `modifyVars()` throw, saying so.
+for the web, or a test runner with a DOM environment) gets a module whose
+functions throw, saying so.
 
 ## Why Less?
 

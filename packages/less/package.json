@@ -31,7 +31,7 @@
 	"jsdelivr": "dist/less-browser-dev.js",
 	"exports": {
 		".": {
-			"browser": "./lib/browser-unsupported.js",
+			"browser": "./lib/browser-unsupported.cjs",
 			"import": "./lib/index.js",
 			"require": "./dist/less-node.cjs",
 			"default": "./lib/index.js"

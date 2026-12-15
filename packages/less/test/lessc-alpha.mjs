@@ -100,14 +100,12 @@ await realpath(compilerEntrypoint);
         [{ collapseNesting: 'native', compress: true, sourceMap: true }],
         'collapseNesting + compress + sourceMap combine in one entry'
     );
-    // globalVars / modifyVars / javascriptEnabled stay rejected.
-    for (const option of ['globalVars', 'modifyVars', 'javascriptEnabled']) {
-        assert.throws(
-            () => createLessOptions({ [option]: option === 'javascriptEnabled' ? true : {} }),
-            new RegExp(`${option} is not supported`),
-            `${option} still rejected`
-        );
-    }
+    // javascriptEnabled stays rejected.
+    assert.throws(
+        () => createLessOptions({ javascriptEnabled: true }),
+        /javascriptEnabled is not supported/,
+        'javascriptEnabled still rejected'
+    );
 
     // 'native' groups child branches of equal specificity in one :is() and
     // distributes branches of different specificity; 'compact' folds them all.
@@ -298,6 +296,24 @@ try {
     const urlArgs = await runLessc(['--url-args=v=9', urlInput]);
     assert.equal(urlArgs.code, 0, urlArgs.stderr);
     assert.match(urlArgs.stdout, /url\(img\.png\?v=9\)/, '--url-args appends the query');
+
+    // --global-var declares a variable before the file, --modify-var after it;
+    // both repeat, and the name ends at the first `=`.
+    const varsInput = '@size: 1px;\n.a { color: @tone; width: @size; content: @q; }\n';
+    const globalVar = await runLessc(['--global-var=tone=red', '--global-var=q="a=b"', '-'], varsInput);
+    assert.equal(globalVar.code, 0, globalVar.stderr);
+    assert.match(globalVar.stdout, /color: red;/, '--global-var supplies a variable the file reads');
+    assert.match(globalVar.stdout, /content: "a=b";/, '--global-var keeps `=` inside the value');
+    const modifyVar = await runLessc(
+        ['--global-var=tone=red', '--global-var=q=x', '--modify-var=tone=blue', '--modify-var=size=3px', '-'],
+        varsInput
+    );
+    assert.equal(modifyVar.code, 0, modifyVar.stderr);
+    assert.match(modifyVar.stdout, /color: blue;/, '--modify-var overrides a global variable');
+    assert.match(modifyVar.stdout, /width: 3px;/, '--modify-var overrides the file\'s own variable');
+    const badVar = await runLessc(['--modify-var=tone', '-'], varsInput);
+    assert.equal(badVar.code, 1, '--modify-var without NAME=VALUE must fail');
+    assert.match(badVar.stderr, /expects NAME=VALUE/);
 
     const rootpath = await runLessc(['--rootpath=/cdn/', urlInput]);
     assert.equal(rootpath.code, 0, rootpath.stderr);

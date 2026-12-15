@@ -53,6 +53,14 @@ export interface LessRenderOptions {
   sourceMapOutputFilename?: string;
   outputSourceFiles?: boolean;
   disableSourcemapAnnotation?: boolean;
+  /** `false` drops Less `@import` rules instead of processing them; a plain CSS import stays. */
+  processImports?: boolean;
+  /** Text written before the entry file. */
+  banner?: string;
+  /** Variables declared before the entry file, so the file can read and override them. */
+  globalVars?: Record<string, string | number>;
+  /** Variables declared after the entry file, so they override the file's own. */
+  modifyVars?: Record<string, string | number>;
   /** @internal Jess alpha benchmark-only flag for source graphs already proven @plugin-free. */
   __jessSkipLessCompatWhenPluginFree?: boolean;
 }
@@ -72,7 +80,14 @@ export interface JessRenderResult {
 export function createLessOptions(options?: LessRenderOptions): {
   configOptions: object;
   filePath?: string;
+  /** `banner`, `globalVars` and `modifyVars`, as the per-render `language` config. */
+  sourceOptions: { less?: Record<string, unknown> };
 };
+
+export function prepareEntrySource(
+  source: string,
+  context: { language?: string; activeOptions: Record<string, unknown> }
+): string | { source: string; sourceOffset: number };
 
 export function getCompilerCacheKey(configOptions: object): string;
 

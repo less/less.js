@@ -26,8 +26,6 @@ const unsupportedOptions = new Map([
   ['--depends', 'dependency-only output is not supported'],
   ['--lint', 'lint-only mode is not supported'],
   ['--clean-css', 'clean-css compression is not supported'],
-  ['--global-var', 'global variable injection is not supported'],
-  ['--modify-var', 'modify-var injection is not supported'],
   ['--js', 'JavaScript evaluation is not supported'],
   ['--no-js', 'JavaScript evaluation flags are not supported'],
 ]);
@@ -205,6 +203,20 @@ function parseArgs() {
     const strictUnitsMatch = arg.match(/^(?:--strict-units|-su)(?:=(on|off))?$/);
     if (strictUnitsMatch) {
       options.strictUnits = strictUnitsMatch[1] !== 'off';
+      continue;
+    }
+    // --global-var=NAME=VALUE / --modify-var=NAME=VALUE, repeatable. The name
+    // ends at the first `=`, so a value may itself contain `=`.
+    const varMatch = arg.match(/^--(global|modify)-var(?:=(.*))?$/);
+    if (varMatch) {
+      const assignment = varMatch[2] ?? '';
+      const eq = assignment.indexOf('=');
+      if (eq <= 0) {
+        console.error(`lessc: --${varMatch[1]}-var expects NAME=VALUE, got ${JSON.stringify(assignment)}`);
+        process.exit(1);
+      }
+      const key = varMatch[1] === 'global' ? 'globalVars' : 'modifyVars';
+      (options[key] ??= {})[assignment.slice(0, eq)] = assignment.slice(eq + 1);
       continue;
     }
     const unitModeMatch = arg.match(/^--unit-mode=(.+)$/);

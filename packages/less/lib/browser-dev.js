@@ -131,8 +131,9 @@ const ready = hasDocument && document.readyState === 'loading'
 /**
  * @param {Element} sheet
  * @param {number} current the `generation` of the refresh compiling it
+ * @param {Record<string, string|number>} [modifyVars] that refresh's vars, taken when it was called
  */
-async function compileSheet(sheet, current) {
+async function compileSheet(sheet, current, modifyVars) {
   const isLink = sheet.tagName === 'LINK';
   const filename = isLink ? sheet.href : String(window.location.href).replace(/#.*$/, '');
   let input = sheet.textContent;
@@ -147,8 +148,8 @@ async function compileSheet(sheet, current) {
     // against the sheet's own directory.
     options.rootpath = pageOptions.rootpath ?? new URL('.', filename).href;
   }
-  if (currentVars) {
-    options.modifyVars = { ...pageOptions.modifyVars, ...currentVars };
+  if (modifyVars) {
+    options.modifyVars = modifyVars;
   }
   const { css } = await render(input, options);
   if (current !== generation) {
@@ -181,11 +182,13 @@ async function refresh(_reload, modifyVars) {
   if (modifyVars) {
     currentVars = modifyVars;
   }
+  // Taken now, not after the DOM or fetch: each call compiles, and reports, its own vars.
+  const vars = currentVars && { ...pageOptions.modifyVars, ...currentVars };
   await ready;
   const current = ++generation;
   const startTime = new Date();
   const sheets = [...document.querySelectorAll('link[rel="stylesheet/less"][href], style[type="text/less"]')];
-  const results = await Promise.allSettled(sheets.map((sheet) => compileSheet(sheet, current)));
+  const results = await Promise.allSettled(sheets.map((sheet) => compileSheet(sheet, current, vars)));
   const failures = results.filter((r) => r.status === 'rejected').map((r) => r.reason);
   for (const error of failures) {
     console.error(error);

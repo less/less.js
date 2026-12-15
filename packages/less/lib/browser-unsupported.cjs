@@ -25,12 +25,19 @@ function unsupported() {
 }
 
 // Probes a runtime makes on any value (await, JSON.stringify, ESM interop,
-// Symbol.toPrimitive / inspection) get undefined instead of the thrower.
+// Symbol.toPrimitive / inspection) get undefined instead of the thrower, and
+// Object.prototype members (toString, valueOf, …) stay the real ones, so
+// String(logger) works.
 const probes = new Set(['then', 'toJSON', '__esModule']);
 // ponytail: any other property of these objects is the throwing function, so the
 // list of methods cannot drift from lib/logger.js / lib/lessc-helper.js.
 const throwingObject = () => new Proxy({}, {
-  get: (_target, key) => (typeof key === 'symbol' || probes.has(key) ? undefined : unsupported)
+  get(target, key) {
+    if (typeof key === 'symbol' || probes.has(key)) {
+      return undefined;
+    }
+    return key in Object.prototype ? Reflect.get(target, key) : unsupported;
+  }
 });
 
 exports.render = unsupported;

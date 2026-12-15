@@ -75,8 +75,10 @@ with a subset of the Less 4 browser API:
 
 - it compiles the page's `<link rel="stylesheet/less" href="…">` and
   `<style type="text/less">` sheets once the DOM is ready, and injects the CSS
-  as a `<style>` next to each one, keeping the sheet's `media`. Relative
-  `url()`s in a linked sheet resolve against the sheet's own URL;
+  as a `<style>` next to each one, keeping the sheet's `media`. A linked
+  sheet's relative `url()`s resolve against the sheet, unless `rootpath` is set
+  in `window.less` (then it applies to every sheet); `rewriteUrls: 'local'`
+  rebases only `./` and `../` paths;
 - options come from a plain `window.less = { … }` object set before the script;
 - `less.render(input, options?, callback?)` compiles a string;
 - `less.modifyVars(vars)` (and `less.refresh()`) recompile the page's sheets,

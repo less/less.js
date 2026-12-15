@@ -72,7 +72,7 @@ function makePage({ sheets, files = {}, options, readyState = 'loading' }) {
 const link = {
     tagName: 'LINK', rel: 'stylesheet/less', href: 'http://localhost/styles/a.less', media: 'print'
 };
-const inline = { tagName: 'STYLE', type: 'text/less', media: '', textContent: '.b { width: (1px * 2); }' };
+const inline = { tagName: 'STYLE', type: 'text/less', media: '', textContent: '.b { width: (1px * 2); c: url(img/b.png); }' };
 const broken = { tagName: 'STYLE', type: 'text/less', media: '', textContent: '.e { color: @missing; }' };
 const page = makePage({
     sheets: [link, inline, broken],
@@ -102,7 +102,7 @@ await assert.rejects(less.pageLoadFinished, (error) => {
 await assert.rejects(early);
 assert.equal(cssOf(link).textContent, linkCss('maroon'), 'early modifyVars + window.less.modifyVars applied; url() against the sheet');
 assert.equal(cssOf(link).media, 'print', 'the sheet\'s media is kept');
-assert.equal(cssOf(inline).textContent, '.b {\n  width: 2px;\n}\n');
+assert.equal(cssOf(inline).textContent, '.b {\n  width: 2px;\n  c: url(img/b.png);\n}\n', 'an inline sheet\'s url() is unchanged');
 assert.equal(cssOf(inline).media, '');
 assert.equal(outputs().length, 2, 'the broken sheet gets no output, the others do');
 assert.ok(logged.error.length >= 1, 'the broken sheet is logged');
@@ -136,6 +136,25 @@ assert.equal(outputs().length, 3);
 // The dev-only warning fired once for this page.
 assert.equal(logged.warn.length, 1);
 assert.match(String(logged.warn[0][0]), /modifyVars and globalVars .*development build.*@expose/);
+
+// --- Each call reports its own outcome: an older good call overlapped by a newer bad one.
+const own = makePage({
+    sheets: [{ tagName: 'LINK', rel: 'stylesheet/less', href: 'http://localhost/o.less', media: '' }],
+    files: { 'http://localhost/o.less': '@c: red;\n.o { color: @c; }\n' },
+    readyState: 'complete'
+});
+await own.less.pageLoadFinished;
+const ownStyle = own.outputs()[0];
+let releaseGreen;
+own.gate = new Promise((resolve) => { releaseGreen = resolve; });
+const green = own.less.modifyVars({ c: 'green' });
+own.gate = undefined;
+await assert.rejects(own.less.modifyVars({ c: '@bad' }), 'the newer, bad call rejects');
+releaseGreen();
+const greenResult = await green;
+assert.equal(greenResult.sheets, 1, 'the older, good call resolves with its own result');
+assert.equal(own.logged.error.length, 1, 'the one error is logged once');
+assert.equal(ownStyle.textContent, '.o {\n  color: red;\n}\n', 'the newest call failed, so the older call does not write');
 
 // --- window.less vars alone (no modifyVars() call) warn on the page compile.
 const varsPage = makePage({
@@ -178,7 +197,8 @@ const probes = {
       import { ${names.join(', ')} } from 'less';
       console.log(JSON.stringify({
         names: Object.keys(less), version, messages: ${calls},
-        awaited: (await Promise.resolve(logger)) === logger, json: JSON.stringify(less.default)
+        awaited: (await Promise.resolve(logger)) === logger, json: JSON.stringify(less.default),
+        str: String(logger)
       }));`,
     require: `
       const less = { default: require('less'), ...require('less') };
@@ -200,6 +220,7 @@ for (const [loader, source] of Object.entries(probes)) {
     if (loader === 'import') {
         assert.equal(browserLess.awaited, true, 'awaiting logger resolves to it');
         assert.equal(typeof browserLess.json, 'string', 'JSON.stringify of the default export does not throw');
+        assert.equal(browserLess.str, '[object Object]', 'String(logger) does not throw');
     }
 }
 

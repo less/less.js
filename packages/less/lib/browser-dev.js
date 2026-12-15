@@ -1,14 +1,20 @@
 /**
- * Less.js v5 — browser build (powered by Jess).
+ * Less.js v5 — browser DEVELOPMENT build (powered by Jess). Not for production:
+ * production compiles ahead of time and uses `@expose` for runtime values.
  *
  * A single-file, in-browser Less→CSS compiler. It drives `@jesscss/compiler`'s
  * `renderToResult` with an inline `source` and NO `filePath`, so the Node-only
  * config-discovery layer (cosmiconfig/env-paths/fs) is never reached. `@import`
- * / file access is unsupported here (see build/browser-stubs/fs.js).
+ * / file access is unsupported here (see build/browser-stubs/fs.js), including
+ * inside the page's Less sheets.
  *
  * Bundled to an IIFE that defines `window.less` with the same public shape as
  * the Less 4.x browser build: `less.render(input, options?, callback?)` returns
- * a Promise and also invokes the err-first callback when one is given.
+ * a Promise and also invokes the err-first callback when one is given. Options
+ * come from a plain `window.less` object set before the script. Once the DOM is
+ * ready it compiles the page's `<link rel="stylesheet/less">` and
+ * `<style type="text/less">` sheets; `less.modifyVars(vars)` /
+ * `less.refresh(reload, modifyVars)` recompile them.
  *
  * @module less/browser-dev
  */
@@ -26,7 +32,7 @@ const versionArray = semver.split('.').map((n) => parseInt(n, 10) || 0).slice(0,
  * in the browser there is no file to re-read for the source extract.
  * @param {import('./options.js').JessRenderResult} result
  */
-function createRenderError(result) {
+function createRenderError(result, filename) {
   const diagnostic = (result?.errors || [])[0];
   // A position in text the compiler added (banner/globalVars/modifyVars) is
   // counted in the prepared text, not the file; the message says so, so a tool
@@ -34,7 +40,9 @@ function createRenderError(result) {
   const message = diagnostic?.message || 'Less render failed';
   const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
   error.type = diagnostic?.phase || 'Syntax';
-  error.filename = diagnostic?.filePath || 'input';
+  // No file in the browser: the compiler names the input `virtual.less`, so the
+  // caller's `filename` (a page sheet's URL) wins.
+  error.filename = filename || diagnostic?.filePath || 'input';
   error.line = diagnostic?.line || 1;
   error.column = diagnostic?.column || 1;
   const lines = diagnostic?.lines;
@@ -71,7 +79,7 @@ function render(input, options, callback) {
       { ...configOptions, language: sourceOptions, suppressWarnings: true }
     );
     if (result.errors?.length) {
-      throw createRenderError(result);
+      throw createRenderError(result, options.filename);
     }
     return mapRenderResult(result, options);
   })();
@@ -81,10 +89,102 @@ function render(input, options, callback) {
   return promise;
 }
 
+/* Options from a plain `window.less` object set before this script (the 4.x
+ * convention). Read now: the bundle's IIFE replaces `window.less` once it has run. */
+const pageOptions =
+  typeof window !== 'undefined' && window.less && typeof window.less === 'object' ? window.less : {};
+
+/** Each page Less sheet → the `<style>` holding its CSS, so a recompile replaces it. */
+const outputs = new Map();
+let warnedDevOnly = false;
+
+/** Bumped by each `refresh`; only the newest refresh writes its CSS. */
+let generation = 0;
+
+/**
+ * @param {Element} sheet
+ * @param {Record<string, string|number>} [modifyVars]
+ * @param {number} current the `generation` of the refresh compiling it
+ */
+async function compileSheet(sheet, modifyVars, current) {
+  const isLink = sheet.tagName === 'LINK';
+  const filename = isLink ? sheet.href : String(window.location.href).replace(/#.*$/, '');
+  let input = sheet.textContent;
+  if (isLink) {
+    const response = await fetch(filename);
+    if (!response.ok) {
+      throw new Error(`could not load ${filename}: ${response.status}`);
+    }
+    input = await response.text();
+  }
+  const options = { ...pageOptions, filename };
+  if (modifyVars) {
+    options.modifyVars = { ...pageOptions.modifyVars, ...modifyVars };
+  }
+  const { css } = await render(input, options);
+  if (current !== generation) {
+    return; // a newer refresh started; an older one finishing later must not overwrite it
+  }
+  let style = outputs.get(sheet);
+  if (!style) {
+    style = document.createElement('style');
+    sheet.after(style);
+    outputs.set(sheet, style);
+  }
+  style.textContent = css;
+}
+
+/**
+ * Recompile every Less sheet on the page (Less 4.x `less.refresh`). There is no
+ * file cache, so `reload` changes nothing. One sheet's error does not stop the
+ * others: each is logged, and the Promise rejects with the first once all are done.
+ * When calls overlap, only the newest one's CSS is written.
+ * @param {boolean} [_reload]
+ * @param {Record<string, string|number>} [modifyVars] merged over `window.less.modifyVars`
+ */
+async function refresh(_reload, modifyVars) {
+  if (modifyVars && !warnedDevOnly) {
+    warnedDevOnly = true;
+    console.warn(
+      'Less: in-browser compiling and less.modifyVars() are for development only. '
+      + 'For production, compile ahead of time and use @expose for values that change at runtime.'
+    );
+  }
+  const current = ++generation;
+  const startTime = new Date();
+  const sheets = [...document.querySelectorAll('link[rel="stylesheet/less"][href], style[type="text/less"]')];
+  const results = await Promise.allSettled(sheets.map((sheet) => compileSheet(sheet, modifyVars, current)));
+  const failures = results.filter((r) => r.status === 'rejected').map((r) => r.reason);
+  for (const error of failures) {
+    console.error(error);
+  }
+  if (failures.length) {
+    throw failures[0];
+  }
+  const endTime = new Date();
+  return { startTime, endTime, totalMilliseconds: endTime - startTime, sheets: sheets.length };
+}
+
+/** @param {Record<string, string|number>} vars */
+function modifyVars(vars) {
+  return refresh(true, vars);
+}
+
 const less = {
   version: versionArray,
   render,
+  refresh,
+  modifyVars,
 };
 
+if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+  const ready = document.readyState === 'loading'
+    ? new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
+    : Promise.resolve();
+  less.pageLoadFinished = ready.then(() => refresh());
+  // Errors are already logged per sheet; do not also report an unhandled rejection.
+  less.pageLoadFinished.catch(() => {});
+}
+
 export default less;
-export { render, versionArray as version };
+export { render, refresh, modifyVars, versionArray as version };

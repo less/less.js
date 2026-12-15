@@ -64,12 +64,32 @@ console.log(output.css);
 npx lessc styles.less styles.css
 ```
 
-### Browser
+### Browser (development only)
 
-A browser build ships in the package (`dist/less-browser-dev.js`) and defines
-`window.less` with the same render API; it powers the online playground. Full
-browser-API parity with Less 4 is still being validated — see the
-[feature status](V5-STATUS.md).
+Less 5 does not compile in the browser in production. Compile ahead of time
+with Node (`less` / `lessc`); for values that change at runtime, use `@expose`.
+
+For development, the package ships a browser build, `dist/less-browser-dev.js`
+(also what the unpkg / jsDelivr URL for `less` serves). It defines `window.less`
+with the Less 4 browser API:
+
+- it compiles the page's `<link rel="stylesheet/less" href="…">` and
+  `<style type="text/less">` sheets once the DOM is ready, and injects the CSS
+  as a `<style>` next to each one;
+- options come from a plain `window.less = { … }` object set before the script;
+- `less.render(input, options?, callback?)` compiles a string;
+- `less.modifyVars(vars)` (and `less.refresh()`) recompile the page's sheets,
+  replacing their CSS. `modifyVars()` exists only in this build and warns, once
+  per page, that it is for development only;
+- `@import` inside page sheets is not supported.
+
+```html
+<link rel="stylesheet/less" href="styles.less">
+<script src="https://unpkg.com/less@alpha"></script>
+```
+
+Any other browser use of `less` (a bundler resolving `import less from 'less'`
+for the web) gets a module whose `render()` / `modifyVars()` throw, saying so.
 
 ## Why Less?
 

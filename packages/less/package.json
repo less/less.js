@@ -27,14 +27,18 @@
 		"lessc": "bin/lessc"
 	},
 	"main": "./dist/less-node.cjs",
+	"unpkg": "dist/less-browser-dev.js",
+	"jsdelivr": "dist/less-browser-dev.js",
 	"exports": {
 		".": {
+			"browser": "./lib/browser-unsupported.js",
 			"import": "./lib/index.js",
 			"require": "./dist/less-node.cjs",
 			"default": "./lib/index.js"
 		},
 		"./lib/*": "./lib/*",
-		"./dist/less-node.cjs": "./dist/less-node.cjs"
+		"./dist/less-node.cjs": "./dist/less-node.cjs",
+		"./dist/less-browser-dev.js": "./dist/less-browser-dev.js"
 	},
 	"directories": {
 		"test": "./test"
@@ -53,7 +57,7 @@
 	},
 	"scripts": {
 		"quicktest": "npm run test:legacy-node",
-		"test:alpha": "npm run typecheck && npm run build && npm run test:lessc && node test/jess-alpha-fast-path.mjs && node test/alpha-support.mjs && node test/alpha-sourcemaps.mjs && node test/alpha-fixtures.mjs && npm run build:browser && node test/alpha-browser-bundle.mjs",
+		"test:alpha": "npm run typecheck && npm run build && npm run test:lessc && node test/jess-alpha-fast-path.mjs && node test/alpha-support.mjs && node test/alpha-sourcemaps.mjs && node test/alpha-fixtures.mjs && npm run build:browser && node test/alpha-browser-bundle.mjs && node test/alpha-browser-page.mjs",
 		"test:lessc": "node test/lessc-alpha.mjs",
 		"test": "npm run test:alpha",
 		"test:module": "node test/test-es6.js && node test/test-cjs.cjs",

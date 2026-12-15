@@ -138,10 +138,7 @@ const expectedErrorPasses = new Map([
     ['tests-error/eval/unit-function.less', 'accepted divergence: a slash written in place converts where the parameter takes a number, `5rem` (owner 2026-10-30, jess ledger P35)']
 ]);
 
-const expectedMissingWarnings = new Map([
-    ['tests-warnings/parentless-ampersand-nested.less', 'parentless ampersand warning is not emitted yet'],
-    ['tests-warnings/parentless-ampersand.less', 'parentless ampersand warning is not emitted yet']
-]);
+const expectedMissingWarnings = new Map([]);
 
 const files = globSync('{tests-unit/*/*.less,tests-config/*/*.less}', {
     cwd: testDataRoot,
@@ -268,11 +265,28 @@ if (fixtureFilters.length > 0 && files.length === 0 && errorFiles.length === 0 &
     throw new Error(`No alpha fixtures matched: ${fixtureFilters.join(', ')}`);
 }
 
+// A warnings fixture's expectation files say what it must do: a `.txt` lists the
+// diagnostic codes it reports (as warnings, or as the error a render rejects
+// with); a `.css` with no `.txt` is a clean render, byte-identical, no warnings.
 for (const file of warningFiles) {
     const fixturePath = path.join(testDataRoot, file);
+    const txtFile = fixturePath.replace(/\.less$/, '.txt');
+    const cssFile = fixturePath.replace(/\.less$/, '.css');
+    const expectedCodes = existsSync(txtFile)
+        ? JSON.parse(readFileSync(txtFile, 'utf8')).map(diagnostic => diagnostic.code)
+        : undefined;
     try {
         const result = await withFixtureTimeout(file, () => less.renderFile(fixturePath, { collapseNesting: true }));
         const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+        if (!expectedCodes && existsSync(cssFile)) {
+            assert.equal(result.css, readFileSync(cssFile, 'utf8'), `${file} should render byte-identically`);
+            assert.deepEqual(warnings.map(warning => warning?.code), [], `${file} should render without diagnostics`);
+            passed += 1;
+            continue;
+        }
+        if (expectedCodes && warnings.length > 0) {
+            assert.deepEqual(warnings.map(warning => warning?.code), expectedCodes, `${file} warning codes`);
+        }
         if (warnings.length > 0) {
             if (expectedMissingWarnings.has(file)) {
                 failures.push(`${file} now emits warnings; remove expected warning gap: ${expectedMissingWarnings.get(file)}`);
@@ -287,6 +301,17 @@ for (const file of warningFiles) {
             failures.push(`${file} rendered without warnings`);
         }
     } catch (error) {
+        const errorCodes = error?.jessErrors?.map?.(diagnostic => diagnostic?.code);
+        if (expectedCodes && errorCodes && !isFixtureTimeout(error)) {
+            try {
+                assertForwardedJessDiagnostic(error);
+                assert.deepEqual(errorCodes, expectedCodes, `${file} error codes`);
+                errored += 1;
+            } catch (assertionError) {
+                failures.push(`${file}\n${formatError(assertionError)}`);
+            }
+            continue;
+        }
         failures.push(`${file} rejected while checking warnings\n${formatError(error)}`);
     }
 }

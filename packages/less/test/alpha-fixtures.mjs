@@ -272,16 +272,18 @@ if (fixtureFilters.length > 0 && files.length === 0 && errorFiles.length === 0 &
 // - a `.css` and no `.txt`: it renders with no diagnostics and matches the `.css`.
 // Returns why the outcome does not meet that, or undefined when it does.
 function judgeWarningFixture(file, expectedCodes, expectedCss, outcome) {
-    const codes = (diagnostics) => (diagnostics || []).map(diagnostic => diagnostic?.code).join(', ') || 'none';
+    // Arrays, compared as JSON: a diagnostic with no code still counts, as null.
+    const codes = (diagnostics) => JSON.stringify((diagnostics || []).map(diagnostic => diagnostic?.code ?? null));
+    const want = JSON.stringify(expectedCodes || []);
     if (expectedCodes === undefined && expectedCss === undefined) {
         return `${file} has no .txt or .css expectation`;
     }
     if (expectedCss === undefined) {
         if (!outcome.error) {
-            return `${file} rendered (warnings: ${codes(outcome.warnings)}); its .txt with no .css expects a rejection with ${expectedCodes.join(', ')}`;
+            return `${file} rendered (warnings: ${codes(outcome.warnings)}); its .txt with no .css expects a rejection with ${want}`;
         }
         const got = codes(outcome.error.jessErrors);
-        return got === expectedCodes.join(', ') ? undefined : `${file} rejected with ${got}; expected ${expectedCodes.join(', ')}`;
+        return got === want ? undefined : `${file} rejected with ${got}; expected ${want}`;
     }
     if (outcome.error) {
         return `${file} rejected with ${codes(outcome.error.jessErrors)}; its .css expects it to render`;
@@ -290,7 +292,6 @@ function judgeWarningFixture(file, expectedCodes, expectedCss, outcome) {
         return `${file} does not render byte-identically to its .css`;
     }
     const got = codes(outcome.warnings);
-    const want = codes((expectedCodes || []).map(code => ({ code })));
     return got === want ? undefined : `${file} warned ${got}; expected ${want}`;
 }
 
@@ -300,6 +301,8 @@ assert.ok(judgeWarningFixture('e', ['x/y'], undefined, { css: 'a {}', warnings: 
 assert.ok(judgeWarningFixture('c', undefined, 'a {}', { css: 'b {}', warnings: [] }), 'a .css mismatch fails');
 assert.ok(judgeWarningFixture('c', ['x/y'], 'a {}', { css: 'b {}', warnings: [{ code: 'x/y' }] }), 'a .css mismatch with warnings fails');
 assert.ok(judgeWarningFixture('w', ['x/y'], 'a {}', { css: 'a {}', warnings: [] }), 'a missing warning fails');
+assert.ok(judgeWarningFixture('c', undefined, 'a {}', { css: 'a {}', warnings: [{}] }), 'a warning with no code fails a clean render');
+assert.ok(judgeWarningFixture('e', ['x/y'], undefined, { error: { jessErrors: [] } }), 'a rejection with no diagnostics fails');
 assert.equal(judgeWarningFixture('w', ['x/y'], 'a {}', { css: 'a {}', warnings: [{ code: 'x/y' }] }), undefined);
 assert.equal(judgeWarningFixture('e', ['x/y'], undefined, { error: { jessErrors: [{ code: 'x/y' }] } }), undefined);
 assert.equal(judgeWarningFixture('c', undefined, 'a {}', { css: 'a {}', warnings: [] }), undefined);

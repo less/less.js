@@ -109,3 +109,45 @@ div.ext5,
     }
 }
 
+
+.issue-3315-bucket {
+    color: blue;
+}
+@{issue-3315-selector}:extend(.issue-3315-bucket) {}
+@issue-3315-selector: .issue-3315-alias;
+
+@issue-3315-pair: ~".issue-3315-one, .issue-3315-two";
+.issue-3315-match > span {
+    color: green;
+}
+.issue-3315-other {
+    color: red;
+}
+.issue-3315-parent {
+    @{issue-3315-pair}:extend(.issue-3315-match all),
+    & > .issue-3315-three:extend(.issue-3315-other),
+    .issue-3315-unextended {}
+}
+
+.issue-3315-scoped {
+    color: red;
+}
+@media screen {
+    .issue-3315-scoped {
+        color: blue;
+    }
+    @{issue-3315-selector}:extend(.issue-3315-scoped) {}
+}
+
+@issue-3315-off: .issue-3315-guard-false;
+@issue-3315-off-pair: ~".issue-3315-guard-false-one, .issue-3315-guard-false-two";
+@issue-3315-on: .issue-3315-guard-true;
+@issue-3315-on-pair: ~".issue-3315-guard-true-one, .issue-3315-guard-true-two";
+@issue-3315-active: 1;
+@{issue-3315-off}:extend(.issue-3315-guarded-target) when (@issue-3315-active = 2) {}
+@{issue-3315-off-pair}:extend(.issue-3315-guarded-target) when (@issue-3315-active = 2) {}
+@{issue-3315-on}:extend(.issue-3315-guarded-target) when (@issue-3315-active = 1) {}
+@{issue-3315-on-pair}:extend(.issue-3315-guarded-target) when (@issue-3315-active = 1) {}
+.issue-3315-guarded-target {
+    color: blue;
+}

@@ -136,6 +136,7 @@ class Ruleset extends Node {
             }
 
             if (hasVariable) {
+                const originalSelectors = selectors;
                 const toParseSelectors = new Array(selCnt);
                 for (i = 0; i < selCnt; i++) {
                     selector = selectors[i];
@@ -148,7 +149,23 @@ class Ruleset extends Node {
                     ['selectors'],
                     function(/** @type {Error | null} */ err, /** @type {Node[]} */ result) {
                         if (result) {
-                            selectors = /** @type {Selector[]} */ (utils.flattenArray(result));
+                            const reparsedSelectors = /** @type {Selector[]} */ (utils.flattenArray(result));
+                            let sourceIndex = 0;
+                            let nextSourceStart = startingIndex + toParseSelectors[0].length + 1;
+                            // Interpolation can produce multiple selectors. Match by character offset, not list position.
+                            for (const reparsed of reparsedSelectors) {
+                                if (!reparsed) { continue; }
+                                const index = reparsed.getIndex();
+                                while (sourceIndex + 1 < selCnt && index >= nextSourceStart) {
+                                    nextSourceStart += toParseSelectors[++sourceIndex].length + 1;
+                                }
+                                const source = originalSelectors[sourceIndex];
+                                const extendList = source.extendList;
+                                if (extendList && source.getIsOutput()) {
+                                    reparsed.extendList = reparsed.extendList ? reparsed.extendList.concat(extendList) : extendList;
+                                }
+                            }
+                            selectors = reparsedSelectors;
                         }
                     });
             }

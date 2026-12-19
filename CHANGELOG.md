@@ -1,5 +1,13 @@
 ## Change Log
 
+### v5.0.0-alpha.21 (2026-12-19)
+
+#### Changes
+
+- [#4582](https://github.com/less/less.js/pull/4582) feat(less5): support globalVars, modifyVars and banner; refresh the fixture gate (@matthew-dean)
+- [#4581](https://github.com/less/less.js/pull/4581) chore: release v5.0.0-alpha.20 (@app/github-actions)
+
+
 ### v5.0.0-alpha.20 (2026-12-14)
 
 #### Changes

@@ -27,14 +27,18 @@
 		"lessc": "bin/lessc"
 	},
 	"main": "./dist/less-node.cjs",
+	"unpkg": "dist/less-browser-dev.js",
+	"jsdelivr": "dist/less-browser-dev.js",
 	"exports": {
 		".": {
+			"browser": "./lib/browser-unsupported.cjs",
 			"import": "./lib/index.js",
 			"require": "./dist/less-node.cjs",
 			"default": "./lib/index.js"
 		},
 		"./lib/*": "./lib/*",
-		"./dist/less-node.cjs": "./dist/less-node.cjs"
+		"./dist/less-node.cjs": "./dist/less-node.cjs",
+		"./dist/less-browser-dev.js": "./dist/less-browser-dev.js"
 	},
 	"directories": {
 		"test": "./test"
@@ -53,7 +57,7 @@
 	},
 	"scripts": {
 		"quicktest": "npm run test:legacy-node",
-		"test:alpha": "npm run typecheck && npm run build && npm run test:lessc && node test/jess-alpha-fast-path.mjs && node test/alpha-support.mjs && node test/alpha-sourcemaps.mjs && node test/alpha-fixtures.mjs && npm run build:browser && node test/alpha-browser-bundle.mjs",
+		"test:alpha": "npm run typecheck && npm run build && npm run test:lessc && node test/jess-alpha-fast-path.mjs && node test/alpha-support.mjs && node test/alpha-sourcemaps.mjs && node test/alpha-fixtures.mjs && npm run build:browser && node test/alpha-browser-bundle.mjs && node test/alpha-browser-page.mjs",
 		"test:lessc": "node test/lessc-alpha.mjs",
 		"test": "npm run test:alpha",
 		"test:module": "node test/test-es6.js && node test/test-cjs.cjs",
@@ -142,15 +146,15 @@
 	"rawcurrent": "https://raw.github.com/less/less.js/v",
 	"sourcearchive": "https://github.com/less/less.js/archive/v",
 	"dependencies": {
-		"@jesscss/compiler": "2.0.0-alpha.34",
-		"@jesscss/core": "2.0.0-alpha.34",
-		"@jesscss/plugin-less": "2.0.0-alpha.34",
-		"@jesscss/plugin-less-compat": "2.0.0-alpha.34",
-		"@jesscss/plugin-node-modules": "2.0.0-alpha.34",
+		"@jesscss/compiler": "2.0.0-alpha.35",
+		"@jesscss/core": "2.0.0-alpha.35",
+		"@jesscss/plugin-less": "2.0.0-alpha.35",
+		"@jesscss/plugin-less-compat": "2.0.0-alpha.35",
+		"@jesscss/plugin-node-modules": "2.0.0-alpha.35",
 		"parse-node-version": "^1.0.1"
 	},
 	"peerDependencies": {
-		"@jesscss/plugin-js": "2.0.0-alpha.34"
+		"@jesscss/plugin-js": "2.0.0-alpha.35"
 	},
 	"peerDependenciesMeta": {
 		"@jesscss/plugin-js": {

@@ -14,9 +14,10 @@ const testDataRoot = path.resolve(packageRoot(), '..', 'test-data', 'tests-unit'
 // documented under "Implemented" and each rejected one under "Intentionally
 // not", so a support change that doesn't update the public status page — or that
 // files an option under the wrong heading — fails the suite.
-const REJECTED_OPTIONS = ['globalVars', 'modifyVars', 'javascriptEnabled'];
+const REJECTED_OPTIONS = ['javascriptEnabled'];
 const SUPPORTED_OPTIONS = [
-    'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math'
+    'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math',
+    'globalVars', 'modifyVars', 'processImports'
 ];
 
 const unsupportedForAlpha1 = [
@@ -220,6 +221,78 @@ async function assertOutputApiOptionsSupported() {
     assert.match(rp.css, /url\("\/cdn\/img\/a\.png"\)/, 'rootpath must prepend the path');
 }
 
+async function assertInjectedVariablesSupported() {
+    // globalVars go before the file (the file can override them), modifyVars
+    // after it (they override the file), banner before everything.
+    const result = await less.render('@size: 1px;\n.a { color: @tone; width: @size; }\n', {
+        banner: '/* banner */',
+        globalVars: { tone: 'red', size: '2px' },
+        modifyVars: { tone: 'blue' }
+    });
+    assert.equal(result.css, `/* banner */
+.a {
+  color: blue;
+  width: 1px;
+}
+`);
+
+    // An error in the file reports its line in the file as written, not counted
+    // in the prepended banner and globalVars.
+    await assert.rejects(
+        less.render('.a {\n  color: red;\n  width: @missing;\n}\n', {
+            filename: 'injected.less',
+            banner: '/* one */\n/* two */',
+            globalVars: { a: '1', b: '2' },
+            modifyVars: { c: '3' }
+        }),
+        error => {
+            assert.equal(error.filename, 'injected.less');
+            assert.equal(error.line, 3);
+            assert.equal(error.column, 10);
+            assert.equal(error.jessErrors?.[0]?.note, undefined);
+            return true;
+        }
+    );
+
+    // An error inside the added text is marked as such.
+    await assert.rejects(
+        less.render('.a { color: @tone; }\n', { filename: 'injected.less', globalVars: { tone: '@nope' } }),
+        error => {
+            const note = error.jessErrors?.[0]?.note ?? '';
+            assert.match(note, /text the compiler added/);
+            // The Less-style error says so too: its line counts in the prepared
+            // text, and a tool showing only message + filename:line must not
+            // read it as a position in the file.
+            assert.ok(error.message.endsWith(note), `message must carry the note; got ${error.message}`);
+            return true;
+        }
+    );
+
+    // Bad option types are rejected, never written as `[object Object]`.
+    for (const [options, pattern] of [
+        [{ banner: 1 }, /banner must be a string/],
+        [{ globalVars: 'tone: red' }, /globalVars must be an object/],
+        [{ modifyVars: ['red'] }, /modifyVars must be an object/],
+        [{ globalVars: { tone: { x: 1 } } }, /globalVars\.tone must be a string or a number/],
+        [{ modifyVars: { tone: null } }, /modifyVars\.tone must be a string or a number/]
+    ]) {
+        await assert.rejects(less.render('.a { color: @tone; }\n', options), pattern, JSON.stringify(options));
+    }
+    const numeric = await less.render('.a { width: @w * 1px; }\n', { globalVars: { w: 3 } });
+    assert.match(numeric.css, /width: 3px;/, 'a number variable value is accepted');
+}
+
+async function assertProcessImportsSupported() {
+    // A Less import (the URL does not name a .css file) is dropped when imports
+    // are not processed; a plain CSS import stays as written either way.
+    const source = '@import url("https://example.com/theme");\n@import url("https://example.com/a.css");\n.a { b: c; }\n';
+    const processed = (await less.render(source)).css;
+    assert.match(processed, /@import url\("https:\/\/example\.com\/theme"\)/, 'imports are processed by default');
+    const unprocessed = (await less.render(source, { processImports: false })).css;
+    assert.doesNotMatch(unprocessed, /example\.com\/theme/, 'processImports: false drops the Less import');
+    assert.match(unprocessed, /@import url\("https:\/\/example\.com\/a\.css"\)/, 'a CSS import stays');
+}
+
 async function assertUnitModeSupported() {
     const source = '.x { width: 1px + 3em; }\n';
     // `unitMode` is the option; `strictUnits` is its deprecated boolean alias.
@@ -262,6 +335,8 @@ await assertUnsupportedSyntaxHasPreciseDiagnostic();
 await assertBareStructuralAtRuleVariablesReject();
 await assertUnsupportedApiOptionsReject();
 await assertOutputApiOptionsSupported();
+await assertInjectedVariablesSupported();
+await assertProcessImportsSupported();
 await assertStatusDocInSync();
 await assertUnitModeSupported();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');

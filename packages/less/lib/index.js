@@ -51,7 +51,11 @@ function normalizeDiagnosticLines(lines, lineNumber, filePath) {
 function createRenderErrorFromJessDiagnostic(result, filePath) {
   const errors = result?.errors || [];
   const diagnostic = errors[0];
-  const error = new Error(diagnostic?.message || 'Less render failed');
+  // A position in text the compiler added (banner/globalVars/modifyVars) is
+  // counted in the prepared text, not the file; the message says so, so a tool
+  // that shows only message + filename:line does not point into the file.
+  const message = diagnostic?.message || 'Less render failed';
+  const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
 
   error.type = diagnostic?.phase || 'Syntax';
   error.filename = diagnostic?.filePath || filePath;
@@ -91,12 +95,12 @@ function render(input, options = {}, callback) {
     options = {};
   }
   const promise = (async () => {
-    const { configOptions, filePath } = createLessOptions(options, { source: input });
+    const { configOptions, filePath, sourceOptions } = createLessOptions(options, { source: input });
     const compiler = getCompiler(configOptions);
 
     const result = await compiler.renderToResult(
       { source: input, filePath, language: 'less', extension: '.less' },
-      { ...configOptions, suppressWarnings: true }
+      { ...configOptions, language: sourceOptions, suppressWarnings: true }
     );
 
     if (result.errors?.length) {
@@ -124,10 +128,10 @@ function render(input, options = {}, callback) {
  */
 async function renderFile(filePath, options = {}) {
   const source = await readFile(filePath, 'utf8');
-  const { configOptions } = createLessOptions(options, { source });
+  const { configOptions, sourceOptions } = createLessOptions(options, { source });
   const compiler = getCompiler(configOptions);
 
-  const result = await compiler.renderToResult(filePath, { ...configOptions, suppressWarnings: true });
+  const result = await compiler.renderToResult(filePath, { ...configOptions, language: sourceOptions, suppressWarnings: true });
   if (result.errors?.length) {
     throw createRenderErrorFromJessDiagnostic(result, filePath);
   }

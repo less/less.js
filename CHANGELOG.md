@@ -1,5 +1,12 @@
 ## Change Log
 
+### v5.0.0-alpha.22 (2026-12-22)
+
+#### Changes
+
+- [#4586](https://github.com/less/less.js/pull/4586) fix(less5): move to Jess alpha.36; follow a sheet's media on refresh (@matthew-dean)
+
+
 ### v5.0.0-alpha.21 (2026-12-19)
 
 #### Changes

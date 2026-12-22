@@ -121,6 +121,15 @@ assert.equal(linkStyle.textContent, linkCss('teal'));
 assert.equal(outputs().length, 3);
 assert.equal(typeof less.refresh, 'function');
 
+// A refresh follows the sheet's current media, including one that was removed.
+link.media = 'screen';
+await less.refresh();
+assert.equal(linkStyle.media, 'screen', 'a changed media reaches the reused <style>');
+link.media = '';
+await less.refresh();
+assert.equal(linkStyle.media, '', 'a removed media is removed from the <style>');
+link.media = 'print';
+
 // Overlapping calls: the older one finishes last and must not overwrite the newer CSS.
 let release;
 page.gate = new Promise((resolve) => { release = resolve; });

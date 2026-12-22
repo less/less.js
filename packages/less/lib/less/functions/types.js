@@ -65,6 +65,13 @@ export default {
         return new Dimension(val.value, unit);
     },
     'get-unit': function (n) {
-        return new Anonymous(n.unit);
+        if (!n.unit) {
+            return new Anonymous('');
+        }
+        // Match the unit that is printed for the number itself. In strict units mode
+        // a compound unit cannot be printed, so describe it in full instead.
+        const context = (this && this.context) || {};
+        const unit = context.strictUnits ? n.unit.toString() : n.unit.toCSS(context);
+        return new Anonymous(unit);
     }
 };

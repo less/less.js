@@ -158,12 +158,10 @@ async function compileSheet(sheet, current, modifyVars) {
   let style = outputs.get(sheet);
   if (!style) {
     style = document.createElement('style');
-    if (sheet.media) {
-      style.media = sheet.media;
-    }
     sheet.after(style);
     outputs.set(sheet, style);
   }
+  style.media = sheet.media;
   style.textContent = css;
 }
 

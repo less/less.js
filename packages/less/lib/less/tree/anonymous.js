@@ -53,7 +53,9 @@ class Anonymous extends Node {
     genCSS(context, output) {
         this.nodeVisible = Boolean(this.value);
         if (this.nodeVisible) {
-            output.add(/** @type {string} */ (this.value), this._fileInfo, this._index, this.mapLines);
+            // The value can be a number or boolean, for example from inline JavaScript or
+            // `each()`, but source map output only accepts strings.
+            output.add(String(this.value), this._fileInfo, this._index, this.mapLines);
         }
     }
 }

@@ -85,6 +85,9 @@
 
   get-unit: get-unit(10px);
   get-unit-empty: get-unit(10);
+  get-unit-compound: get-unit((3em * 2px / 1s));
+  get-unit-denominator: get-unit((10 / 2s));
+  get-unit-round-trip: unit(5, get-unit((3em * 2px)));
 
   hue: hue(hsl(98, 12%, 95%));
   saturation: saturation(hsl(98, 12%, 95%));

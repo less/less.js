@@ -78,6 +78,9 @@
   unitpercentage: 100%;
   get-unit: px;
   get-unit-empty: ;
+  get-unit-compound: em;
+  get-unit-denominator: s;
+  get-unit-round-trip: 5em;
   hue: 98;
   saturation: 12%;
   lightness: 95%;

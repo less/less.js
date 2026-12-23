@@ -21,6 +21,10 @@ import mergeRules from './merge-rules.js';
  * }} RulesetLikeNode
  */
 
+// At-rules whose body holds ordinary style rules, so `!important` on a mixin call
+// applies inside them. Others (`@keyframes`, `@font-face`...) must be left alone.
+const STYLE_AT_RULES = ['@supports', '@layer', '@scope', '@starting-style'];
+
 class AtRule extends Node {
     get type() { return 'AtRule'; }
 
@@ -215,6 +219,26 @@ class AtRule extends Node {
         context.mediaPath = mediaPathBackup;
         context.mediaBlocks = mediaBlocksBackup;
         return /** @type {Node} */ (/** @type {unknown} */ (new AtRule(this.name, value, rules, this.getIndex(), this.fileInfo(), this.debugInfo, this.isRooted, this.visibilityInfo())));
+    }
+
+    /**
+     * Also inherited by Media and Container, which have no name.
+     * @returns {Node}
+     */
+    makeImportant() {
+        if (this.name && STYLE_AT_RULES.indexOf(this.name) < 0) {
+            return this;
+        }
+        // Copy the node, as an evaluated `@container` is shared between mixin calls.
+        const result = /** @type {AtRule} */ (Object.assign(Object.create(Object.getPrototypeOf(this)), this));
+        for (const key of /** @type {('rules' | 'declarations')[]} */ (['rules', 'declarations'])) {
+            const rules = /** @type {(Node & { makeImportant?: () => Node })[] | undefined} */ (this[key]);
+            if (rules) {
+                result[key] = rules.map(r => r.makeImportant ? r.makeImportant() : r);
+                result.setParent(/** @type {Node[]} */ (result[key]), result);
+            }
+        }
+        return result;
     }
 
     /**

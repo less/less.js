@@ -50,3 +50,28 @@
 .class2-2421 {
     .test-ruleMixin-2421();
 }
+.nested-at-rules-2917() {
+  @media screen {
+    color: red;
+    @media (color) {
+      color: blue;
+    }
+  }
+  @supports (display: grid) {
+    color: red;
+  }
+  @keyframes fade-2917 {
+    from { opacity: 0; }
+  }
+}
+.nested-container-2917 {
+  @container (min-width: 100px) {
+    color: red;
+  }
+}
+.important-2917 {
+  .nested-at-rules-2917() !important;
+  @media print {
+    .nested-container-2917() !important;
+  }
+}

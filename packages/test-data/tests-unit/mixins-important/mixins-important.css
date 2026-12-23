@@ -55,3 +55,35 @@
 .class2-2421 {
   margin: 5px;
 }
+@container (min-width: 100px) {
+  .nested-container-2917 {
+    color: red;
+  }
+}
+@media screen {
+  .important-2917 {
+    color: red !important;
+  }
+}
+@media screen and (color) {
+  .important-2917 {
+    color: blue !important;
+  }
+}
+@supports (display: grid) {
+  .important-2917 {
+    color: red !important;
+  }
+}
+@keyframes fade-2917 {
+  from {
+    opacity: 0;
+  }
+}
+@media print {
+  @container (min-width: 100px) {
+    .important-2917 {
+      color: red !important;
+    }
+  }
+}

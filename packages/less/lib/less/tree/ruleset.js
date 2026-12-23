@@ -319,6 +319,7 @@ class Ruleset extends Node {
                 return r;
             }
         }), this.strictImports, this.visibilityInfo());
+        result.debugInfo = this.debugInfo;
 
         return result;
     }

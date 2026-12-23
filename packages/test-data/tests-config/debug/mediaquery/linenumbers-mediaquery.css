@@ -47,3 +47,9 @@
     color: blue;
   }
 }
+@container (min-width: 100px) {
+  @media -sass-debug-info{filename{font-family:file\:\/\/{pathesc}linenumbers\.less}line{font-family:\0000345}}
+  .container-rule {
+    color: red !important;
+  }
+}

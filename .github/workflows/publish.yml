@@ -4,6 +4,7 @@ on:
   # Publish when a release PR is merged:
   #   master branch: "chore: release vX.Y.Z"       PR → publishes latest
   #   alpha branch:  "chore: release vX.Y.Z-alpha.N" PR → publishes alpha
+  #                  "chore: release vX.Y.Z-beta.N" PR  → publishes beta
   # Both release PRs are created automatically by create-release-pr.yml.
   pull_request:
     types: [closed]
@@ -72,11 +73,7 @@ jobs:
             exit 1
           fi
 
-          if [ "$RELEASE_BASE" = "alpha" ]; then
-            NPM_VERSION=$(npm view less dist-tags.alpha)
-          else
-            NPM_VERSION=$(npm view less version)
-          fi
+          NPM_VERSION=$(node scripts/release-metadata.js npm-version "$RELEASE_BASE")
 
           node scripts/release-metadata.js validate "$RELEASE_BASE" "$TITLE_VERSION" "$NPM_VERSION"
           echo "✅ Release title, package.json, and npm version checks agree on v${TITLE_VERSION}"
@@ -102,7 +99,8 @@ jobs:
           echo "branch=$BRANCH" >> $GITHUB_OUTPUT
           if [ "$BRANCH" = "alpha" ]; then
             echo "is_alpha=true" >> $GITHUB_OUTPUT
-            echo "npm_tag=alpha" >> $GITHUB_OUTPUT
+            # alpha or beta, as the version says
+            echo "npm_tag=$(node -p "require('semver').parse(require('./packages/less/package.json').version).prerelease[0]")" >> $GITHUB_OUTPUT
             echo "release_type=prerelease" >> $GITHUB_OUTPUT
           else
             echo "is_alpha=false" >> $GITHUB_OUTPUT
@@ -122,18 +120,11 @@ jobs:
           # and blocked alpha publishes. The alpha-base >= master version check
           # below is what actually prevents an alpha undercutting the 4.x latest.
 
-          # Check 2: Get current version and validate it contains 'alpha'
+          # "Validate release title version" already refused anything but
+          # X.Y.Z-alpha.N and X.Y.Z-beta.N.
           CURRENT_VERSION=$(node -p "require('./packages/less/package.json').version")
           echo "📦 Current version: $CURRENT_VERSION"
-          
-          if [[ ! "$CURRENT_VERSION" =~ -alpha\. ]]; then
-            echo "❌ ERROR: Alpha branch version must contain '-alpha.'"
-            echo "   Current version: $CURRENT_VERSION"
-            echo "   Expected format: X.Y.Z-alpha.N"
-            exit 1
-          fi
-          echo "✅ Version contains 'alpha' suffix"
-          
+
           # Check 3: Alpha base version must be >= master version
           echo "🔍 Comparing alpha base version with master version..."
           MASTER_VERSION=$(git show master:packages/less/package.json 2>/dev/null | node -p "try { JSON.parse(require('fs').readFileSync(0, 'utf-8')).version } catch(e) { '0.0.0' }" || echo "0.0.0")
@@ -143,8 +134,8 @@ jobs:
           else
             echo "📦 Master version: $MASTER_VERSION"
             
-            # Extract base version (remove -alpha.X suffix)
-            ALPHA_BASE=$(echo "$CURRENT_VERSION" | sed 's/-alpha\.[0-9]*$//')
+            # Extract base version (remove the -alpha.X or -beta.X suffix)
+            ALPHA_BASE=$(echo "$CURRENT_VERSION" | sed -E 's/-(alpha|beta)\.[0-9]+$//')
             echo "📦 Alpha base version: $ALPHA_BASE"
             
             # Compare versions using semver from root workspace
@@ -191,32 +182,22 @@ jobs:
           TAG="${{ steps.publish.outputs.tag }}"
           VERSION="${{ steps.publish.outputs.version }}"
           IS_ALPHA="${{ steps.branch-info.outputs.is_alpha }}"
+          NPM_TAG="${{ steps.branch-info.outputs.npm_tag }}"
 
           if [ "$IS_ALPHA" = "true" ]; then
-            TITLE="Alpha Release $TAG"
+            if [ "$NPM_TAG" = "beta" ]; then STAGE="Beta"; else STAGE="Alpha"; fi
+            TITLE="$STAGE Release $TAG"
             PRERELEASE="--prerelease"
-            BODY="## Alpha Release
+            BODY="## $STAGE Release
 
-          This Less 5 alpha is a Jess-powered compiler rewrite for early testing, not a drop-in Less 4.x replacement yet.
+          Less 5 is a new compiler, built on Jess. This is a prerelease for testing, not yet a drop-in replacement for Less 4.x.
 
-          Highlights:
-          - CSS nesting is preserved by default.
-          - Less-style ampersand joining for BEM-style modifiers and similar selector patterns is still supported.
-          - Nested and extended selector output may use modern selectors such as :is(); selector compatibility remains part of the alpha feedback surface.
-          - Browser compilation is not included in this alpha; a new browser build mechanism will be introduced in a future alpha.
-
-          See CHANGELOG.md for the current supported surface and work-in-progress areas.
+          See [CHANGELOG.md](https://github.com/less/less.js/blob/alpha/CHANGELOG.md) for what changed, and the [Less 5 feature status](https://github.com/less/less.js/blob/alpha/packages/less/V5-STATUS.md) for what is supported.
 
           ## Installation
 
           \`\`\`bash
-          npm install less@${VERSION} --tag alpha
-          \`\`\`
-
-          Or:
-
-          \`\`\`bash
-          npm install less@alpha
+          npm install less@${NPM_TAG}
           \`\`\`"
           else
             TITLE="Release $TAG"
@@ -240,7 +221,7 @@ jobs:
               fi
             done
           else
-            echo "Alpha release has no browser build assets; browser compilation will return through a future build mechanism."
+            echo "Less 5 prereleases attach no browser build; the development build ships in the npm package."
           fi
 
           if gh release view "$TAG" &>/dev/null; then

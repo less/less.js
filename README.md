@@ -33,15 +33,14 @@ Please report documentation issues in [the documentation project](https://github
 
 Read [Developing Less](http://lesscss.org/usage/#developing-less).
 
-## Less 5 (alpha)
+## Less 5 (beta)
 
-Less 5 is in alpha (`npm install less@alpha`). For what the alpha supports, what
-is in progress, and what will intentionally not be carried over from Less 4, see
-the [Less 5 feature status](packages/less/V5-STATUS.md).
+Less 5 is in beta (`npm install less@beta`). For what the beta supports and what
+will intentionally not be carried over from Less 4, see the [Less 5 feature status](packages/less/V5-STATUS.md).
 
 ## Release History
-See the [changelog](CHANGELOG.md), including the
-[current Less 5 alpha release notes](CHANGELOG.md#v500-alpha9-2026-09-18).
+See the [changelog](CHANGELOG.md), including the Less 5 beta
+release notes.
 
 ## Contributors
 

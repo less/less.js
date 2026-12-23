@@ -1,6 +1,6 @@
 {
 	"name": "less",
-	"version": "5.0.0-alpha.22",
+	"version": "5.0.0-beta.1",
 	"description": "Leaner CSS",
 	"homepage": "http://lesscss.org",
 	"author": {
@@ -146,15 +146,15 @@
 	"rawcurrent": "https://raw.github.com/less/less.js/v",
 	"sourcearchive": "https://github.com/less/less.js/archive/v",
 	"dependencies": {
-		"@jesscss/compiler": "2.0.0-alpha.36",
-		"@jesscss/core": "2.0.0-alpha.36",
-		"@jesscss/plugin-less": "2.0.0-alpha.36",
-		"@jesscss/plugin-less-compat": "2.0.0-alpha.36",
-		"@jesscss/plugin-node-modules": "2.0.0-alpha.36",
+		"@jesscss/compiler": "2.0.0-alpha.37",
+		"@jesscss/core": "2.0.0-alpha.37",
+		"@jesscss/plugin-less": "2.0.0-alpha.37",
+		"@jesscss/plugin-less-compat": "2.0.0-alpha.37",
+		"@jesscss/plugin-node-modules": "2.0.0-alpha.37",
 		"parse-node-version": "^1.0.1"
 	},
 	"peerDependencies": {
-		"@jesscss/plugin-js": "2.0.0-alpha.36"
+		"@jesscss/plugin-js": "2.0.0-alpha.37"
 	},
 	"peerDependenciesMeta": {
 		"@jesscss/plugin-js": {

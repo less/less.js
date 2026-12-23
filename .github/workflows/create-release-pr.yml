@@ -5,7 +5,7 @@ name: Create Release PR
 # version. Maintainers then merge that PR to trigger publishing.
 #
 # master → "chore: release vX.Y.Z" PR targets master
-# alpha → "chore: release vX.Y.Z-alpha.N" PR targets alpha
+# alpha → "chore: release vX.Y.Z-alpha.N" (or -beta.N) PR targets alpha
 on:
   push:
     branches:
@@ -86,11 +86,7 @@ jobs:
           BRANCH="$REF_NAME"
           CURRENT=$(node -p "require('./packages/less/package.json').version")
 
-          if [ "$BRANCH" = "alpha" ]; then
-            NPM_VERSION=$(npm view less dist-tags.alpha 2>/dev/null || echo "")
-          else
-            NPM_VERSION=$(npm view less version 2>/dev/null || echo "")
-          fi
+          NPM_VERSION=$(node scripts/release-metadata.js npm-version "$BRANCH" 2>/dev/null || echo "")
 
           DEFAULT_NEXT=$(node scripts/release-metadata.js next-version "$BRANCH" "$CURRENT" "$NPM_VERSION")
           EXISTING=$(gh pr list \
@@ -286,11 +282,7 @@ jobs:
           set -euo pipefail
           PREVIOUS_VERSION=$(node -p "require('./packages/less/package.json').version")
           VERSION=$(node .release-scripts/release-metadata.js parse-title "$RELEASE_BASE" "$RELEASE_TITLE")
-          if [ "$RELEASE_BASE" = "alpha" ]; then
-            NPM_VERSION=$(npm view less dist-tags.alpha 2>/dev/null || echo "")
-          else
-            NPM_VERSION=$(npm view less version 2>/dev/null || echo "")
-          fi
+          NPM_VERSION=$(node .release-scripts/release-metadata.js npm-version "$RELEASE_BASE" 2>/dev/null || echo "")
           node .release-scripts/release-metadata.js validate-title-sync "$RELEASE_BASE" "$VERSION" "$PREVIOUS_VERSION" "$NPM_VERSION"
           TITLE=$(node .release-scripts/release-metadata.js title "$RELEASE_BASE" "$VERSION")
 

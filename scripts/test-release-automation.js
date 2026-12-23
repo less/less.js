@@ -849,6 +849,30 @@ test('5.x minor/patch: 5.1.2-alpha.7 → 5.1.2-alpha.8', () => {
   assert.strictEqual(nextAlphaVersion('5.1.2-alpha.7', '5.1.2-alpha.7'), '5.1.2-alpha.8');
 });
 
+test('beta: an unpublished beta manifest is kept, a published one increments', () => {
+  assert.strictEqual(nextAlphaVersion('5.0.0-beta.1', '5.0.0-alpha.22'), '5.0.0-beta.1');
+  assert.strictEqual(nextAlphaVersion('5.0.0-beta.1', '5.0.0-beta.1'), '5.0.0-beta.2');
+});
+
+test('beta: the newer of the alpha and beta tags is the version to beat', () => {
+  const tags = { latest: '4.9.1', beta: '4.6.3-beta.0', alpha: '5.0.0-alpha.22' };
+  assert.strictEqual(releaseMetadata.newestPublished('alpha', tags), '5.0.0-alpha.22');
+  assert.strictEqual(releaseMetadata.newestPublished('alpha', { ...tags, beta: '5.0.0-beta.1' }), '5.0.0-beta.1');
+  assert.strictEqual(releaseMetadata.newestPublished('master', tags), '4.9.1');
+  assert.throws(() => releaseMetadata.validateAgainstNpm('alpha', '5.0.0-alpha.23', '5.0.0-beta.1'), /greater than npm beta version/);
+});
+
+test('beta: the title round-trips on alpha and is refused on master', () => {
+  const title = releaseMetadata.releaseTitle('alpha', '5.0.0-beta.1');
+  assert.strictEqual(releaseMetadata.parseReleaseTitle('alpha', title), '5.0.0-beta.1');
+  assert.throws(() => releaseMetadata.parseReleaseTitle('master', title));
+});
+
+test('beta: the changelog range starts at the newest prerelease tag', () => {
+  const changelog = require('./release-changelog');
+  assert.strictEqual(changelog.pickPreviousTag(['v5.0.0-alpha.22', 'v5.0.0-beta.1', 'v4.9.1'], 'alpha'), 'v5.0.0-beta.1');
+});
+
 test('double-digit rollover: 5.0.0-alpha.9 → 5.0.0-alpha.10  (integer, not string comparison)', () => {
   assert.strictEqual(nextAlphaVersion('5.0.0-alpha.9', '5.0.0-alpha.9'), '5.0.0-alpha.10');
 });
@@ -1026,6 +1050,18 @@ test('alpha: publishes with "alpha" npm tag (not "latest")', () => {
       !stdout.includes('tag: latest'),
       `Expected no "latest" npm tag for alpha versions.\nSTDOUT: ${stdout}`,
     );
+  } finally {
+    fs.rmSync(fakeDir, { recursive: true, force: true });
+  }
+});
+
+test('beta: publishes with the "beta" npm tag', () => {
+  const fakeDir = makeFakeRepo({ packageVersion: '5.0.0-beta.1' });
+  try {
+    const { exitCode, stdout, stderr } = runBumpAndPublish(fakeDir, { GITHUB_REF_NAME: 'alpha', DRY_RUN: 'true' });
+    assert.strictEqual(exitCode, 0, `Expected exit 0.\nSTDOUT: ${stdout}\nSTDERR: ${stderr}`);
+    assert.ok(stdout.includes('npm publish --tag beta'), stdout);
+    assert.ok(!stdout.includes('--tag alpha') && !stdout.includes('--tag latest'), stdout);
   } finally {
     fs.rmSync(fakeDir, { recursive: true, force: true });
   }

@@ -1,14 +1,14 @@
-# Less 5 (alpha) — feature status
+# Less 5 (beta) — feature status
 
 Less 5 is a from-scratch compiler (the [Jess](https://github.com/jesscss/jess)
 engine) behind the same `less.render(input, options)` / `lessc` interface Less 4
-users know. The tables below compare Less 4 with the current Less 5 alpha —
+users know. The tables below compare Less 4 with the current Less 5 beta —
 what's implemented, what's still in progress, and what will **intentionally
 not** be carried over (with the reason).
 
-> **Status:** alpha, published under the npm `alpha` dist-tag
-> (`npm install less@alpha`). APIs and output may still change. This page is kept
-> honest by the `packages/less` alpha test suite — if a row here drifts from
+> **Status:** beta, published under the npm `beta` dist-tag
+> (`npm install less@beta`). APIs and output may still change. This page is kept
+> honest by the `packages/less` test suite — if a row here drifts from
 > actual behavior, the suite fails.
 
 The headline change: **Less 5 preserves your authored nesting by default** (it

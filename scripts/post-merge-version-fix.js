@@ -63,7 +63,7 @@ function findLastAlphaVersion() {
           { cwd: ROOT_DIR, encoding: 'utf8' }
         );
         const pkg = JSON.parse(pkgContent);
-        if (pkg.version && pkg.version.includes('-alpha.')) {
+        if (pkg.version && /-(?:alpha|beta)\./.test(pkg.version)) {
           return pkg.version;
         }
       } catch (e) {
@@ -111,7 +111,7 @@ function main() {
   }
   
   // Check if version was overwritten (doesn't contain -alpha.)
-  if (!currentVersion.includes('-alpha.')) {
+  if (!/-(?:alpha|beta)\./.test(currentVersion)) {
     console.log(`\n⚠️  Post-merge: Alpha version was overwritten (${currentVersion})`);
     console.log(`   Attempting to restore alpha version...`);
     
@@ -119,10 +119,10 @@ function main() {
     
     if (lastAlphaVersion) {
       // Increment the alpha number
-      const alphaMatch = lastAlphaVersion.match(/^(\d+\.\d+\.\d+)-alpha\.(\d+)$/);
+      const alphaMatch = lastAlphaVersion.match(/^(\d+\.\d+\.\d+-(?:alpha|beta))\.(\d+)$/);
       if (alphaMatch) {
         const alphaNum = parseInt(alphaMatch[2], 10);
-        const newAlphaVersion = `${alphaMatch[1]}-alpha.${alphaNum + 1}`;
+        const newAlphaVersion = `${alphaMatch[1]}.${alphaNum + 1}`;
         console.log(`   Restoring and incrementing: ${lastAlphaVersion} → ${newAlphaVersion}`);
         updateAllVersions(newAlphaVersion);
         console.log(`✅ Restored alpha version: ${newAlphaVersion}`);

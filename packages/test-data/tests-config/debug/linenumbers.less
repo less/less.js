@@ -40,3 +40,13 @@
     }
   }
 }
+
+.container-mix() {
+  @container (min-width: 100px) {
+    color: red;
+  }
+}
+
+.container-rule {
+  .container-mix() !important;
+}

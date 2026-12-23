@@ -47,3 +47,9 @@
     color: blue;
   }
 }
+@container (min-width: 100px) {
+  /* line 45, {path}linenumbers.less */
+  .container-rule {
+    color: red !important;
+  }
+}

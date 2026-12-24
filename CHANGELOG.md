@@ -19,6 +19,12 @@ what is intentionally not carried over from Less 4.
   "@brand" is undefined in this scope.`` The error's `fix` says what to do.
 - Adds `moduleMode` (`lessc --module-mode`): `modern` makes every file import the
   Less functions it uses.
+- Plugins that load imports work, in `less.render({ plugins })` and `lessc --plugin`:
+  Vite's Less support, `less-loader`, `less-plugin-npm-import` and `less-plugin-glob`.
+  `less.FileManager` is the class such a plugin extends.
+- `result.imports` lists the files the imports read.
+- An error keeps its `line`, `column`, `filename` and `message` when a build tool
+  compiles in a worker thread, so Vite 7 and 8 show where the error is.
 - Documents `@expose`: change variables while the page runs, with no compiler in the
   browser. `vite-plugin-jess` and `rollup-plugin-jess` generate the script.
 - Adds TypeScript types, for `import` and `require`.
@@ -38,8 +44,10 @@ what is intentionally not carried over from Less 4.
 - In the default nested output, an `all` extend can miss some selectors in a
   large stylesheet: the Less port of Bootstrap 4 misses `.container-sm` to
   `.container-xl` in one `.navbar` rule. `collapseNesting` output has them.
-- `result.imports` is `undefined`, and `lessc --depends` is rejected: the compiler does
-  not report the files it reads yet.
+- A stylesheet that uses `@plugin` is an error in Vite and `less-loader`, and with
+  `less-plugin-npm-import`. Take `@plugin` out, and put the plugin it names in the
+  `plugins` option.
+- `lessc --depends` is rejected. `less.render()` lists the files in `result.imports`.
 
 
 ### v5.0.0-alpha.22 (2026-12-22)

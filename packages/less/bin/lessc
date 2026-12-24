@@ -28,8 +28,8 @@ const sourceMapOptions = {};
 const plugins = [];
 
 const unsupportedOptions = new Map([
-  ['-M', 'the compiler does not report the files it reads yet'],
-  ['--depends', 'the compiler does not report the files it reads yet'],
+  ['-M', 'use `imports` in the result of less.render()'],
+  ['--depends', 'use `imports` in the result of less.render()'],
   ['--clean-css', 'use --compress'],
   ['--js', 'JavaScript evaluation is not supported'],
   ['--no-js', 'JavaScript evaluation flags are not supported'],

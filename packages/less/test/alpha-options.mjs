@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import less from '../lib/index.js';
-import { mapRenderResult } from '../lib/options.js';
+import less, { FileManager } from '../lib/index.js';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lesscPath = path.join(packageRoot, 'bin/lessc');
@@ -118,12 +117,42 @@ async function testConfigPrecedence() {
 }
 
 async function testImports() {
-    const loadedUrls = [path.resolve('src/a.less'), path.resolve('src/i.less')];
-    assert.deepEqual(mapRenderResult({ css: '', loadedUrls }, { filename: 'src/a.less' }).imports, [loadedUrls[1]]);
-    // When this fails, Jess has started to list the files: drop the length check
-    // in mapRenderResult, add `lessc --depends`, and test the list here.
-    const { imports } = await less.render('@import "i.less";', { filename: 'src/a.less' });
-    assert.equal(imports, undefined, 'the pinned Jess does not report the files a compile reads');
+    write('src/outer.less', '@import "i"; .o { c: d; }');
+    const files = ['src/outer.less', 'src/i.less'].map((file) => path.resolve(file)).sort();
+    assert.deepEqual((await less.render('@import "outer";', { filename: 'src/a.less' })).imports.sort(), files);
+    assert.deepEqual((await less.renderFile('src/outer.less')).imports, [path.resolve('src/i.less')]);
+    assert.deepEqual((await less.render('.a { c: d; }')).imports, []);
+}
+
+// Compiled with a plugin that only knows `virtual:NAME`; the other names are files.
+const virtualPlugin = `(FileManager) => ({
+    install(less, pluginManager, functions) {
+        functions.add('from-plugin', () => 'yes');
+        pluginManager.addFileManager(new class extends FileManager {
+            supports(name) { return name.startsWith('virtual:') || name === 'extended'; }
+            async loadFile(name, folder, options, environment) {
+                if (name === 'extended') return super.loadFile('i', folder, options, environment);
+                return { filename: 'virtual/' + name.slice(8) + '.less', contents: '.v { c: from-plugin(); }' };
+            }
+        }());
+    }
+})`;
+
+async function testFileManagers() {
+    const required = createRequire(import.meta.url)(packageRoot);
+    assert.equal(less.FileManager, FileManager);
+    assert.equal(required.FileManager, required.default.FileManager);
+    assert.equal(typeof required.FileManager, 'function');
+
+    const source = '@import "virtual:one"; @import "extended"; @import "outer";';
+    const plugins = [(0, eval)(virtualPlugin)(FileManager)];
+    const result = await less.render(source, { filename: 'src/a.less', plugins });
+    assert.equal(result.css.replace(/\s+/g, ' ').trim(), '.v { c: yes; } .i { c: d; } .o { c: d; }');
+    assert.deepEqual(result.imports.sort(), ['src/i.less', 'src/outer.less', 'src/virtual/one.less'].map((file) => path.resolve(file)));
+
+    write('node_modules/less-plugin-virtual/index.js', `module.exports = { install(less, ...rest) { (${virtualPlugin})(less.FileManager).install(less, ...rest); } };`);
+    write('v.less', '@import "virtual:one";');
+    assert.match(lessc(['--plugin=virtual', 'v.less']).stdout, /c: yes;/);
 }
 
 function testLesscFlags() {
@@ -202,14 +231,16 @@ function testTypes() {
     symlinkSync(packageRoot, 'node_modules/less', 'junction');
     const body = `
 const options: LessRenderOptions = { math: 'always', paths: 'x', sourceMap: { sourceMapFileInline: true } };
-less.render('.a{}', options).then((result: LessRenderResult) => { const css: string = result.css; const files: string[] | undefined = result.imports; });
+less.render('.a{}', options).then((result: LessRenderResult) => { const css: string = result.css; const files: string[] = result.imports; });
+class Manager extends less.FileManager { supports(name: string) { return this.isPathAbsolute(name); } }
+less.render('.a{}', { plugins: [{ install(_: unknown, manager: { addFileManager(manager: FileManager): void }) { manager.addFileManager(new Manager()); } }] });
 less.renderFile('a.less').catch((error: LessError) => { const at: number = error.line; });
 less.render('.a{}', (error, result) => { const css: string | undefined = result?.css; });
 render('.a{}');
 // @ts-expect-error not a math mode
 less.render('.a{}', { math: 'bogus' });
 `;
-    const types = 'type LessRenderOptions, type LessRenderResult, type LessError';
+    const types = 'FileManager, type LessRenderOptions, type LessRenderResult, type LessError';
     write('esm.mts', `import less, { render, ${types} } from 'less';${body}`);
     write('cjs.cts', `import less, { render, ${types} } from 'less';${body}
 import required = require('less');
@@ -227,6 +258,7 @@ try {
     await testRelativePaths();
     await testConfigPrecedence();
     await testImports();
+    await testFileManagers();
     testLesscFlags();
     testLesscFiles();
     testTypes();

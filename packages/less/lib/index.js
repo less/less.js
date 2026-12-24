@@ -144,7 +144,7 @@ async function renderFile(file, options = {}) {
   if (result.errors?.length) {
     throw createRenderErrorFromJessDiagnostic(result, filePath);
   }
-  return mapRenderResult(result, { ...options, filename: filePath });
+  return mapRenderResult(result, options);
 }
 
 /**

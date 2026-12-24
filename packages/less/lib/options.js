@@ -322,6 +322,7 @@ export function mapRenderResult(result, options) {
   const out = {
     // `lint` only reports errors and warnings.
     css: opts.lint ? '' : result.css ?? '',
+    imports: result.loadedUrls,
   };
 
   // Less 4.x returns the source map as `result.map` (a JSON string) when one was
@@ -329,14 +330,6 @@ export function mapRenderResult(result, options) {
   // same. The compiler writes the `sourceMappingURL` annotation into `css` itself.
   if (result.map !== undefined && !opts.lint) {
     out.map = result.map;
-  }
-
-  // ponytail: the pinned Jess always returns `loadedUrls: []`. Leaving `imports`
-  // undefined says "not known"; an empty list would tell a watcher there are no
-  // imports. Drop the length check once Jess fills the list.
-  if (result.loadedUrls?.length > 0) {
-    const entry = opts.filename && path.resolve(opts.filename);
-    out.imports = result.loadedUrls.filter((file) => file !== entry);
   }
 
   // Structured Jess warnings (e.g. selector/parentless-ampersand). Exposed so

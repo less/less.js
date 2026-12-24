@@ -6,7 +6,8 @@ import type { LessDiagnostic, LessRenderOptions, LessRenderResult } from './inde
 export interface JessRenderResult {
   css?: string;
   map?: string;
-  loadedUrls?: string[];
+  /** The files the imports read, without the entry file. */
+  loadedUrls: string[];
   warnings?: LessDiagnostic[];
 }
 

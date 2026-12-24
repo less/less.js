@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { Compiler } from '@jesscss/compiler';
 import { LessCompiler } from './less-compiler.js';
-import { createLessOptions, getCompilerCacheKey, mapRenderResult } from './options.js';
+import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
 import { version } from './version.js';
 import { logger } from './logger.js';
 import { lesscHelper } from './lessc-helper.js';
@@ -54,9 +54,9 @@ function createRenderErrorFromJessDiagnostic(result, filePath) {
   // A position in text the compiler added (banner/globalVars/modifyVars) is
   // counted in the prepared text, not the file; the message says so, so a tool
   // that shows only message + filename:line does not point into the file.
-  const message = diagnostic?.message || 'Less render failed';
-  const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
+  const error = new Error(renderErrorMessage(diagnostic));
 
+  error.fix = diagnostic?.fix;
   error.type = diagnostic?.phase || 'Syntax';
   error.filename = diagnostic?.filePath || filePath;
   error.line = diagnostic?.line || 1;

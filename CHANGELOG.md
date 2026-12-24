@@ -15,6 +15,8 @@ what is intentionally not carried over from Less 4.
 - A map lookup in a `var()` fallback is evaluated: `var(--b, @map[key])`.
 - `if()`, `each()`, `boolean()`, `isdefined()` and `isruleset()` can be called through
   `@use "#less"`, as `@less.if(…)`.
+- Error messages say what is wrong, not only the kind of error: ``Name not found:
+  "@brand" is undefined in this scope.`` The error's `fix` says what to do.
 - Adds `moduleMode` (`lessc --module-mode`): `modern` makes every file import the
   Less functions it uses.
 - Documents `@expose`: change variables while the page runs, with no compiler in the

@@ -21,7 +21,7 @@
  */
 
 import { Compiler } from '@jesscss/compiler';
-import { createLessOptions, mapRenderResult, prepareEntrySource } from './options.js';
+import { createLessOptions, mapRenderResult, prepareEntrySource, renderErrorMessage } from './options.js';
 
 /* Injected at build time from packages/less/package.json. */
 /* global __LESS_VERSION__ */
@@ -38,8 +38,8 @@ function createRenderError(result, filename) {
   // A position in text the compiler added (banner/globalVars/modifyVars) is
   // counted in the prepared text, not the file; the message says so, so a tool
   // that shows only message + filename:line does not point into the file.
-  const message = diagnostic?.message || 'Less render failed';
-  const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
+  const error = new Error(renderErrorMessage(diagnostic));
+  error.fix = diagnostic?.fix;
   error.type = diagnostic?.phase || 'Syntax';
   // No file in the browser: the compiler names the input `virtual.less`, so the
   // caller's `filename` (a page sheet's URL) wins.

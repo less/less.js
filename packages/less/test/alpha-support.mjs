@@ -126,8 +126,8 @@ async function assertUnsupportedSyntaxHasPreciseDiagnostic() {
                     ''
                 ]);
                 assert.equal(error.jessErrors?.[0]?.code, 'parse/dynamic-charset');
-                assert.equal(error.jessErrors?.[0]?.message, error.message);
-                assert.equal(String(error), 'Error: Interpolation is not valid in @charset.');
+                assert.equal(error.jessErrors?.[0]?.message, 'Interpolation is not valid in @charset.');
+                assert.match(String(error), /^Error: Interpolation is not valid in @charset/);
                 assert.doesNotMatch(String(error), /offset/i);
                 return true;
             }
@@ -338,6 +338,14 @@ async function assertUnitModeSupported() {
     );
 }
 
+async function assertErrorNamesTheVariable() {
+  await assert.rejects(less.render('.a { w: @nope; }', { filename: '/x/t.less' }), (error) => {
+    assert.equal(error.message, 'Name not found: "@nope" is undefined in this scope.');
+    assert.match(error.fix, /Define "@nope"/);
+    return true;
+  });
+}
+
 async function assertUrlAndUnicodeRangeValuesKept() {
     const { css } = await less.render(`@container style(--a: url(http://b)) { .a { color: red; } }
 .b { c: fn(U+26, U+0-7F) (U+26); }
@@ -356,6 +364,7 @@ await assertProcessImportsSupported();
 await assertStatusDocInSync();
 await assertUnitModeSupported();
 await assertModuleModeSupported();
+await assertErrorNamesTheVariable();
 await assertUrlAndUnicodeRangeValuesKept();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');
 await assertFixtureRendersByteIdentical('color-functions/modern');

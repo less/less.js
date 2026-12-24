@@ -271,3 +271,10 @@ export function mapRenderResult(result, options) {
 }
 
 export default { createLessOptions, getCompilerCacheKey, mapRenderResult, prepareEntrySource };
+
+/** What went wrong, then why (`Name not found: "@x" is undefined in this scope.`) and any note. */
+export function renderErrorMessage(diagnostic) {
+  const { message = 'Less render failed', reason, note } = diagnostic ?? {};
+  const text = reason ? `${message.replace(/\.$/, '')}: ${reason}` : message;
+  return note ? `${text.replace(/\.$/, '')}. ${note}` : text;
+}

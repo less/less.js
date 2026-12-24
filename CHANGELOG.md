@@ -8,9 +8,13 @@ what is intentionally not carried over from Less 4.
 
 #### Changes since alpha.22
 
-- Moves to Jess 2.0.0-alpha.37.
+- Moves to Jess 2.0.0-alpha.38.
 - `@container style(--a: url(http://b))` keeps its URL.
 - `U+26` stays one value inside calls and parentheses.
+- `if(isdefined(@x), …)` and `if(isruleset(@x), …)` give the right answer.
+- A map lookup in a `var()` fallback is evaluated: `var(--b, @map[key])`.
+- `if()`, `each()`, `boolean()`, `isdefined()` and `isruleset()` can be called through
+  `@use "#less"`, as `@less.if(…)`.
 - Adds `moduleMode` (`lessc --module-mode`): `modern` makes every file import the
   Less functions it uses.
 - Documents `@expose`: change variables while the page runs, with no compiler in the

@@ -293,6 +293,10 @@ try {
     assert.equal(mathAlways.code, 0, mathAlways.stderr);
     assert.match(mathAlways.stdout, /width:\s*14/, '--math=always evaluates unparenthesized math');
 
+    const modern = await runLessc(['--module-mode=modern', '-'], '.a { color: darken(red, 10%); }\n');
+    assert.equal(modern.code, 0, modern.stderr);
+    assert.match(modern.stdout, /color: darken\(red, 10%\)/, '--module-mode=modern leaves an unimported function as written');
+
     const urlArgs = await runLessc(['--url-args=v=9', urlInput]);
     assert.equal(urlArgs.code, 0, urlArgs.stderr);
     assert.match(urlArgs.stdout, /url\(img\.png\?v=9\)/, '--url-args appends the query');

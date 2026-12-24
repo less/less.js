@@ -128,7 +128,7 @@ DRY_RUN=true GITHUB_REF_NAME=alpha pnpm run publish
 
 # Should show:
 # - The committed alpha version (for example 5.0.0-alpha.1)
-# - Publishing with 'alpha' tag
+# - Publishing with the tag the version names ('alpha' or 'beta')
 # - Pre-release creation
 # - A release plan only; it does not prove the prerequisite Jess alpha has
 #   been published or that the worktree is clean

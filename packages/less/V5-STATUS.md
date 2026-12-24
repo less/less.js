@@ -26,7 +26,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Nested-rule output | ➖ | ✅ | Less 4 always flattened; Less 5 **preserves** authored nesting by default. |
 | `collapseNesting` (flatten instead) | ➖ | ✅ | `false` (default) / `'native'` (specificity-faithful) / `'compact'`. |
 | `@media` query merging | ✅ | ❌ | Less 5 emits nested `@media` instead of rewriting to `@media (a) and (b)`. Browsers have nested `@media` far longer than native *selector* nesting, so nested output is safe — and merging can blow up combinatorially (each nested query multiplies out). |
-| Inline JavaScript (backticks) | ✅ | ❌ | Removed. Script modules are the planned replacement for computed values; they are tracked separately from stylesheet composition below. |
+| Inline JavaScript (backticks) | ✅ | ❌ | Removed. Use `@use` with a JavaScript module. |
 | IE `progid:` / `filter` hacks | ✅ | ❌ | Removed. |
 
 ## Options (`less.render` API)
@@ -65,7 +65,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Changing variables in the browser (`@expose`) | ➖ | ✅ | The page gets plain CSS and a small generated `set()`, with no parser or compiler. Needs `vite-plugin-jess` or `rollup-plugin-jess`; without one, set the custom property yourself. |
 | Development browser build (`window.less`) | ✅ | ✅ | **Development only**, a subset of the Less 4 browser API. `dist/less-browser-dev.js` (the unpkg / jsDelivr default) compiles the page's `<link rel="stylesheet/less">` / `<style type="text/less">` sheets (keeping `media`; a linked sheet's relative `url()`s resolve against the sheet unless `rootpath` is set in `window.less`, which then applies to every sheet, and `rewriteUrls: 'local'` rebases only `./` and `../` paths), reads options from `window.less = { … }`, and has `less.render()`, `less.refresh()` and `less.modifyVars()`. The `modifyVars` / `globalVars` options and `less.modifyVars()` warn once per page that they work only in this development build. Not carried over: `text/x-less`, `rel="stylesheet" type="text/less"`, `modifyVars()` adding to earlier calls (it replaces them), and `@import` inside page sheets. Production compiles ahead of time and uses `@expose` for values that change at runtime. Any other browser resolution of `less` (a bundler or a DOM test environment) throws on call. |
 | `lessc` CLI (compile) | ✅ | ✅ | Compiles files. |
-| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--global-var` / `--modify-var` are all wired. |
+| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--unit-mode`, `--module-mode`, `--global-var` / `--modify-var` are all wired. |
 | Diagnostics (`file:line:column` + excerpt) | ➖ | ✅ | Precise diagnostics, not raw parser offsets. |
 
 ---

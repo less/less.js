@@ -338,6 +338,14 @@ async function assertUnitModeSupported() {
     );
 }
 
+async function assertUrlAndUnicodeRangeValuesKept() {
+    const { css } = await less.render(`@container style(--a: url(http://b)) { .a { color: red; } }
+.b { c: fn(U+26, U+0-7F) (U+26); }
+`);
+    assert.ok(css.includes('@container style(--a: url(http://b))'), css);
+    assert.ok(css.includes('c: fn(U+26, U+0-7F) (U+26);'), css);
+}
+
 await assertSupportedCompileSurface();
 await assertUnsupportedSyntaxHasPreciseDiagnostic();
 await assertBareStructuralAtRuleVariablesReject();
@@ -348,6 +356,7 @@ await assertProcessImportsSupported();
 await assertStatusDocInSync();
 await assertUnitModeSupported();
 await assertModuleModeSupported();
+await assertUrlAndUnicodeRangeValuesKept();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');
 await assertFixtureRendersByteIdentical('color-functions/modern');
 await assertFixtureRendersByteIdentical('math-css-vars/math-css-vars');

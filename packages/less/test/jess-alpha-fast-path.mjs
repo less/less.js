@@ -8,21 +8,14 @@ function pluginNames(configOptions) {
 
 {
     const { configOptions } = createLessOptions({});
-    assert.deepEqual(pluginNames(configOptions), ['less', 'less-compat']);
-}
-
-{
-    const { configOptions } = createLessOptions({ __jessSkipLessCompatWhenPluginFree: true });
     assert.deepEqual(pluginNames(configOptions), ['less']);
 }
 
 {
     const plugin = { install() {} };
-    const { configOptions } = createLessOptions({
-        plugins: [plugin],
-        __jessSkipLessCompatWhenPluginFree: true
-    });
-    assert.deepEqual(pluginNames(configOptions), ['less', 'less-compat']);
+    const { configOptions } = createLessOptions({ plugins: [plugin] });
+    assert.deepEqual(pluginNames(configOptions), ['less']);
+    assert.deepEqual(configOptions.compile.plugins[0].opts.plugins, [plugin], 'the Less plugin gets the caller\'s plugins');
 }
 
 console.log('Jess alpha plugin-configuration tests passed');

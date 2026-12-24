@@ -45,7 +45,7 @@ const lesscHelper = {
     console.log('  --module-mode=MODE                    Less functions: auto (default: per file), or modern (always imported with @use).');
     console.log('  --global-var=NAME=VALUE               Declare @NAME before the file (repeatable); the file can override it.');
     console.log('  --modify-var=NAME=VALUE               Declare @NAME after the file (repeatable); it overrides the file.');
-    console.log('  --plugin=NAME[=OPTIONS]               Load less-plugin-NAME or NAME, a plugin that adds functions. --NAME[=OPTIONS] works too.');
+    console.log('  --plugin=NAME[=OPTIONS]               Load less-plugin-NAME or NAME, a plugin that adds functions or file managers. --NAME[=OPTIONS] works too.');
     console.log('  --allow-remote-imports=HOSTS          Download https imports from these hosts (comma-separated, repeatable). Needs @jesscss/plugin-remote-import.');
     console.log('  -rp=PATH, --rootpath=PATH             Put PATH before url(...) and import references.');
     console.log('  -ru[=MODE], --rewrite-urls[=MODE]     Rewrite url(...) in imported files: all (default), local, or off.');

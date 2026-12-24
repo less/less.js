@@ -55,11 +55,11 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
-| Function plugins (`functions.add`) | ✅ | ✅ | Via the opt-in `@jesscss/plugin-less-compat` layer — the common `@plugin` shape. |
+| Function plugins (`functions.add`) | ✅ | ✅ | In the `plugins` option, `lessc --plugin`, or `@plugin` (needs `@jesscss/plugin-js` and Deno). |
 | npm-package imports | ✅ | ✅ | Native via `@jesscss/plugin-node-modules` (the `less-plugin-npm-import` case). |
 | Visitor / tree-visitor ABI, full `less.tree` | ✅ | ❌ | Intentional — the Less 4 tree is not the Less 5 AST; a translation layer isn't worth it. |
 | Pre-/post-processor hooks | ✅ | ❌ | Run PostCSS after Less; minification is native via `compress`. |
-| File-manager hooks | ✅ | ❌ | The common case (npm import) is covered natively. |
+| File-manager plugins (`pluginManager.addFileManager`) | ✅ | ✅ | In the `plugins` option or `lessc --plugin`; `less.FileManager` is the class they extend. Vite, `less-loader`, `less-plugin-npm-import` and `less-plugin-glob` load imports this way. In Vite and `less-loader`, and with `less-plugin-npm-import`, a stylesheet that uses `@plugin` is an error: take `@plugin` out, and put the plugin it names in `plugins`. |
 | `@plugin (options)` + `registerPlugin` lifecycle | ✅ | ❌ | Deprecated Less 4 lifecycle; not built. |
 
 ## Imports, CLI & tooling

@@ -6,7 +6,6 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import lessPlugin, { LessPluginResolver, prepareLessRootSource } from '@jesscss/plugin-less';
-import { lessCompatPlugin } from '@jesscss/plugin-less-compat';
 import { logger } from './logger.js';
 
 const unsupportedAlphaOptions = new Map([
@@ -171,9 +170,6 @@ export function createLessOptions(options) {
   validateAlphaOptions(opts);
   // Absolute, so imports, error filenames and source maps all name one file.
   const filePath = opts.filename ? path.resolve(opts.filename) : undefined;
-  const lessPlugins = Array.isArray(opts.plugins) ? opts.plugins : [];
-  const skipLessCompat =
-    opts.__jessSkipLessCompatWhenPluginFree === true && lessPlugins.length === 0;
 
   const { rewriteUrls: urls } = opts;
   if (urls !== undefined && typeof urls !== 'boolean' && !['all', 'local', 'off'].includes(urls)) {
@@ -201,10 +197,7 @@ export function createLessOptions(options) {
     if (language[key] === undefined) delete language[key];
   }
 
-  const plugins = [lessPlugin()];
-  if (!skipLessCompat) {
-    plugins.push(lessCompatPlugin({ plugins: lessPlugins }));
-  }
+  const plugins = [lessPlugin({ plugins: opts.plugins })];
   if (opts.allowRemoteImports !== undefined) {
     plugins.push(createRemoteImportPlugin(opts.allowRemoteImports));
   }

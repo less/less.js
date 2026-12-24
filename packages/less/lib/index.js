@@ -4,7 +4,7 @@
  * This module provides a Less-compatible API backed by the Jess compiler.
  * It supports the same `less.render()` interface that Less 4.x users expect,
  * while delegating all parsing, evaluation, and output to Jess with the
- * `@jesscss/plugin-less` and `@jesscss/plugin-less-compat` plugins.
+ * `@jesscss/plugin-less` plugin.
  *
  * @module less
  */
@@ -13,6 +13,9 @@ import { readFileSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { Compiler } from '@jesscss/compiler';
+// ponytail: a namespace, so this file still loads with a Jess that has no
+// `LessFileManager`. Make it a named import when the pinned Jess has it.
+import * as lessCompat from '@jesscss/plugin-less-compat';
 import { LessCompiler } from './less-compiler.js';
 import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
 import { version } from './version.js';
@@ -21,6 +24,7 @@ import { lesscHelper } from './lessc-helper.js';
 
 const compilerCache = new Map();
 const lessVersion = version.array;
+const FileManager = lessCompat.LessFileManager;
 
 function normalizeDiagnosticLines(lines, lineNumber, filePath) {
   if (Array.isArray(lines)) {
@@ -163,7 +167,8 @@ const less = {
   logger,
   lesscHelper,
   Compiler,
+  FileManager,
 };
 
 export default less;
-export { render, renderFile, logger, lesscHelper, Compiler, lessVersion as version };
+export { render, renderFile, logger, lesscHelper, Compiler, FileManager, lessVersion as version };

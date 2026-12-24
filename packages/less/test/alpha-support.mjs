@@ -24,7 +24,7 @@ const SUPPORTED_OPTIONS = [
 const unsupportedForAlpha1 = [
     {
         area: 'Legacy plugin host APIs',
-        detail: 'Less @plugin, render-option function plugins, file-manager plugins, and pre/post-processors are wired for future compatibility but are not alpha.1-supported execution paths.'
+        detail: 'Plugins that add functions or file managers are supported. Visitors and pre/post-processors are refused.'
     },
     {
         area: 'Remote (network) imports',

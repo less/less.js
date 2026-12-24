@@ -16,9 +16,10 @@
 > It covers Node.js `less.render()`, `less.renderFile()`, and `lessc`, plus
 > variables, arithmetic, mixins, imports, and nested-rule output. Source maps,
 > URL rewriting, and `compress` now work through the `less.render()` API; the
-> legacy `@plugin` hook ABI is intentionally not carried over (function plugins
-> are supported). See the **[Less 5 feature status](V5-STATUS.md)** for the full
-> list of what is implemented, in progress, and intentionally not.
+> legacy plugin hooks are intentionally not carried over, apart from plugins that
+> add functions or load imports. See the
+> **[Less 5 feature status](V5-STATUS.md)** for the full list of what is
+> implemented, in progress, and intentionally not.
 
 Less extends CSS with variables, mixins, functions, nesting, and more — then compiles to standard CSS. Write cleaner stylesheets with less code.
 

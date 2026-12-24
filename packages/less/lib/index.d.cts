@@ -7,7 +7,7 @@ export interface LessRenderOptions {
   filename?: string;
   /** Folders to look for imports in. A relative one is resolved from the working directory. */
   paths?: string | string[];
-  /** Less plugins that add functions. A visitor, processor or file-manager plugin is refused. */
+  /** Less plugins that add functions or file managers. A visitor or processor plugin is refused. */
   plugins?: unknown[];
   /** When math is computed. The default is `'parens-division'`. */
   math?: 0 | 1 | 2 | 3 | 'always' | 'parens-division' | 'parens' | 'strict' | 'strict-legacy';
@@ -146,6 +146,35 @@ export interface LessLogger {
   removeListener(listener: LessLogListener): void;
 }
 
+/** What a file manager is told about an import. */
+export interface LessLoadFileOptions {
+  /** The folders to look for imports in. */
+  paths?: readonly string[];
+  /** The extension a name without one gets: `.less`. */
+  ext?: string;
+}
+
+/** The file a file manager found. `filename` is also where the file's own imports start. */
+export interface LessLoadedFile {
+  filename: string;
+  contents: unknown;
+}
+
+/**
+ * Reads an imported file: from the importing folder, then from the `paths`. A
+ * plugin extends it to load imports in its own way, and adds the result with
+ * `pluginManager.addFileManager()`.
+ */
+export class FileManager {
+  /** Whether to load this import. `filename` is as written; `currentDirectory` ends in a slash. */
+  supports(filename: string, currentDirectory: string, options: LessLoadFileOptions, environment: object): boolean;
+  /** Rejects when there is no such file; Less then looks for it itself. */
+  loadFile(filename: string, currentDirectory: string, options?: LessLoadFileOptions, environment?: object): Promise<LessLoadedFile>;
+  isPathAbsolute(filename: string): boolean;
+  /** `path` with `ext` added, unless it already ends in an extension or has a query. */
+  tryAppendExtension(path: string, ext: string): string;
+}
+
 export interface LessStatic {
   /** `[major, minor, patch]` */
   version: number[];
@@ -157,6 +186,7 @@ export interface LessStatic {
   lesscHelper: { stylize(text: string, style: string): string; printUsage(): void };
   /** The Jess compiler class; its types are in `@jesscss/compiler`. */
   Compiler: new (...args: never[]) => unknown;
+  FileManager: typeof FileManager;
 }
 
 export const version: LessStatic['version'];

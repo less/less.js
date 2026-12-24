@@ -33,12 +33,20 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
-| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens`. |
+| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). Any other value is an error, as for the other mode options and `rewriteUrls`. |
 | `moduleMode` | ➖ | ✅ | `auto` (default) / `modern`. `modern` puts every file in modern mode, where Less functions are imported with `@use`. |
 | `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` / `preserve` (default) / `strict`. |
+| `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Deprecated, with a warning: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. An explicit `math`, `unitMode` or `rewriteUrls` wins. |
+| `dumpLineNumbers` / `strictImports` / `ieCompat` / `insecure` | ✅ | ✅ | Accepted with a deprecation warning, and no effect. |
+| `paths` | ✅ | ✅ | A relative path, like a relative `filename`, is resolved from the working directory; a path is then also looked for beside the importing file. |
+| `lint` | ✅ | ✅ | Reports errors and warnings only; `result.css` is empty. |
+| `allowRemoteImports` | ➖ | ✅ | The hosts `https` imports may be downloaded from. Needs `@jesscss/plugin-remote-import` installed next to `less`. |
+| Options in a `styles.config` file | ➖ | ✅ | An option passed to `less.render` or `lessc` wins over the same setting in the file, including its `compile` modes. |
+| `result.imports` | ✅ | ⏳ | `undefined`: Jess does not report the files a compile reads yet. |
+| TypeScript types | ➖ | ✅ | Included, for `import` and `require`. |
 | `compress` | ✅ | ✅ | Minified, but not byte-identical to Less 4 `-x` (nesting preserved by default). |
-| Source maps (`sourceMap`) | ✅ | ✅ | Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |
-| URL rewriting (`rewriteUrls` / `rootpath` / `urlArgs`) | ✅ | ✅ | Rewrites `url(...)` references. |
+| Source maps (`sourceMap`) | ✅ | ✅ | `lessc` writes `sources` relative to the map. Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |
+| URL rewriting (`rewriteUrls` / `rootpath` / `urlArgs`) | ✅ | ✅ | Rewrites `url(...)` references. Two known bugs: `urlArgs` is also added to a fragment (`url(#f)`), and a `../` URL drops the host of an absolute-URL `rootpath`. |
 | `globalVars` / `modifyVars` / `banner` | ✅ | ✅ | `globalVars` and `banner` go before the entry file, `modifyVars` after it. Error positions count from the file as written; an error inside the added text says so. `lessc` takes them as `--global-var=NAME=VALUE` / `--modify-var=NAME=VALUE`. Supported in Node with no warning. In the browser only the development build has `globalVars` / `modifyVars`, and using them warns (see *Browser build*). |
 | `processImports` | ✅ | ✅ | `false` drops Less `@import` rules instead of processing them; a plain CSS import (`.css`) stays as written. |
 | `javascriptEnabled` | ✅ | ❌ | JavaScript evaluation is not supported. |
@@ -59,13 +67,14 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
 | Sibling / relative `@import` | ✅ | ✅ | |
-| Remote (`http(s)`) imports | ✅ | ⏳ | Gated behind an explicit network policy; not on by default. |
+| Remote (`http(s)`) imports | ✅ | ✅ | Off by default; `https` only, from the hosts in `allowRemoteImports`. |
 | `@compose` stylesheet modules | ➖ | ✅ | Isolated, non-transitive modules with inferred or explicit namespaces, `as *`, and per-edge `with` or shared `set` configuration. See the [canonical Modules and Imports source](https://github.com/jesscss/jess/blob/dev/packages/docs/docs-content/docs/shared/02-Language/14-modules-and-imports.mdx). |
 | `@use` functions and data | ➖ | ✅ | `@use "#less";` imports Less's functions as `@less.name()`, and a JSON file becomes a map. JavaScript modules need `@jesscss/plugin-js` and Deno. A file with `@use`, `@compose` or `@expose` is in modern mode, where Less functions must be imported. Less has no `as` for `@use` and no `@from`. |
 | Changing variables in the browser (`@expose`) | ➖ | ✅ | The page gets plain CSS and a small generated `set()`, with no parser or compiler. Needs `vite-plugin-jess` or `rollup-plugin-jess`; without one, set the custom property yourself. |
 | Development browser build (`window.less`) | ✅ | ✅ | **Development only**, a subset of the Less 4 browser API. `dist/less-browser-dev.js` (the unpkg / jsDelivr default) compiles the page's `<link rel="stylesheet/less">` / `<style type="text/less">` sheets (keeping `media`; a linked sheet's relative `url()`s resolve against the sheet unless `rootpath` is set in `window.less`, which then applies to every sheet, and `rewriteUrls: 'local'` rebases only `./` and `../` paths), reads options from `window.less = { … }`, and has `less.render()`, `less.refresh()` and `less.modifyVars()`. The `modifyVars` / `globalVars` options and `less.modifyVars()` warn once per page that they work only in this development build. Not carried over: `text/x-less`, `rel="stylesheet" type="text/less"`, `modifyVars()` adding to earlier calls (it replaces them), and `@import` inside page sheets. Production compiles ahead of time and uses `@expose` for values that change at runtime. Any other browser resolution of `less` (a bundler or a DOM test environment) throws on call. |
 | `lessc` CLI (compile) | ✅ | ✅ | Compiles files. |
-| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--unit-mode`, `--module-mode`, `--global-var` / `--modify-var` are all wired. |
+| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--unit-mode`, `--module-mode`, `--global-var` / `--modify-var`, `--lint`, `--plugin=NAME[=OPTIONS]` (function plugins) and `--allow-remote-imports` are all wired, with the short forms `-m=`, `-ru=`, `-rp=`, `-sm=`, `-su=`, `-l`. `lessc --help` lists every flag. |
+| `lessc -M` / `--depends` | ✅ | ⏳ | Rejected until `result.imports` works. |
 | Diagnostics (`file:line:column` + excerpt) | ➖ | ✅ | Precise diagnostics, not raw parser offsets. |
 
 ---

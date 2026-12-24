@@ -1,0 +1,236 @@
+// Options, `lessc` flags and types that must work as the docs say.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import less from '../lib/index.js';
+import { mapRenderResult } from '../lib/options.js';
+
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const lesscPath = path.join(packageRoot, 'bin/lessc');
+const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'less-options-')));
+const startDir = process.cwd();
+process.chdir(dir);
+
+const write = (file, text) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+};
+const lessc = (args, { input, env } = {}) =>
+    spawnSync(process.execPath, [lesscPath, ...args], { encoding: 'utf8', input, env: { ...process.env, ...env } });
+const css = async (source, options) => (await less.render(source, options)).css.replace(/\s+/g, ' ').trim();
+
+/** Runs `work` and returns the messages it logged as warnings. */
+async function warningsOf(work) {
+    const messages = [];
+    const listener = { warn: (message) => messages.push(message) };
+    less.logger.addListener(listener);
+    try {
+        await work();
+    } finally {
+        less.logger.removeListener(listener);
+    }
+    return messages;
+}
+
+async function testOptionValues() {
+    const math = '.a { b: 1 + 1; }';
+    const strict = '.a { b: 1 + 1; }';
+    assert.equal(await css(math, { math: 'strict-legacy' }), strict);
+    await assert.rejects(less.render(math, { math: 'bogus' }), /option math must be .*got 'bogus'/);
+    await assert.rejects(less.render(math, { rewriteUrls: 'bogus' }), /rewriteUrls must be .*got "bogus"/);
+
+    assert.match((await warningsOf(async () => {
+        assert.equal(await css(math, { strictMath: true }), strict);
+    }))[0], /strictMath is deprecated; use math.*math: 'parens'/);
+    assert.deepEqual(await warningsOf(async () => {
+        assert.equal(await css(math, { strictMath: true, math: 'always' }), '.a { b: 2; }');
+    }), [], 'an explicit math wins without a warning');
+
+    write('src/inc/i.less', '.i { u: url(i.png); }');
+    const source = '@import "inc/i.less";';
+    const filename = path.resolve('src/a.less');
+    assert.match((await warningsOf(async () => {
+        assert.match(await css(source, { filename, relativeUrls: true }), /url\(inc\/i\.png\)/);
+    }))[0], /relativeUrls is deprecated; use rewriteUrls/);
+    assert.match(await css(source, { filename, relativeUrls: true, rewriteUrls: 'off' }), /url\(i\.png\)/);
+
+    for (const [option, code] of [
+        [{ dumpLineNumbers: 'comments' }, 'deprecation/dump-line-numbers-option'],
+        [{ strictImports: true }, 'deprecation/strict-imports-option'],
+        [{ ieCompat: true }, 'deprecation/ie-compat-option'],
+        [{ insecure: true }, 'deprecation/insecure-option']
+    ]) {
+        const { warnings } = await less.render(math, option);
+        assert.deepEqual(warnings.map((warning) => warning.code), [code]);
+    }
+
+    assert.equal((await less.render(math, { lint: true })).css, '');
+    await assert.rejects(less.render('.a {', { lint: true }), /closing brace/);
+
+    await assert.rejects(less.render(math, { allowRemoteImports: 'a.com' }), /must be an array of host names/);
+    let installed = true;
+    try {
+        createRequire(lesscPath).resolve('@jesscss/plugin-remote-import');
+    } catch {
+        installed = false;
+    }
+    if (!installed) {
+        await assert.rejects(less.render(math, { allowRemoteImports: ['a.com'] }), /needs @jesscss\/plugin-remote-import/);
+    }
+}
+
+async function testRelativePaths() {
+    write('src/i.less', '.i { c: d; }');
+    write('shared/s.less', '.s { c: d; }');
+    assert.equal(await css('@import "i.less";', { filename: 'src/a.less' }), '.i { c: d; }');
+    await assert.rejects(less.render('.a { b: @c; }', { filename: 'src/a.less' }), { filename: path.resolve('src/a.less') });
+    for (const paths of [['shared'], 'shared', ['../shared']]) {
+        assert.equal(await css('@import "s.less";', { filename: 'src/a.less', paths }), '.s { c: d; }', String(paths));
+    }
+}
+
+async function testConfigPrecedence() {
+    write('cfg/package.json', '{}');
+    write('cfg/inc/i.less', '.i { u: url(i.png); }');
+    write('cfg/a.less', '@import "inc/i.less"; .a { b: 1 + 1; c: 1px + 1em; }');
+    const render = async (options) => (await less.renderFile('cfg/a.less', options)).css.replace(/\s+/g, ' ').trim();
+    write('cfg/styles.config.cjs', 'module.exports = ' + JSON.stringify({
+        compile: { mathMode: 'parens', unitMode: 'loose' },
+        language: { less: { rewriteUrls: 'all', rootpath: 'r/', urlArgs: 'v=1' } }
+    }));
+    assert.equal(await render(), '.i { u: url(r/inc/i.png?v=1); } .a { b: 1 + 1; c: 1px + 1em; }');
+    const explicit = { math: 'always', unitMode: 'preserve', rewriteUrls: 'off', rootpath: 'x/', urlArgs: 'v=2' };
+    const expected = '.i { u: url(x/i.png?v=2); } .a { b: 2; c: calc(1px + 1em); }';
+    assert.equal(await render(explicit), expected);
+
+    write('cfg2/package.json', '{}');
+    write('cfg2/a.less', '.a { b: 1 + 1; c: 1px + 1em; d: darken(red, 10%); }');
+    write('cfg2/styles.config.cjs', 'module.exports = ' + JSON.stringify({
+        language: { less: { mathMode: 'parens', unitMode: 'loose', moduleMode: 'modern' } }
+    }));
+    const { css: output } = await less.renderFile('cfg2/a.less', { math: 'always', unitMode: 'preserve', moduleMode: 'auto' });
+    assert.match(output, /b: 2;\s+c: calc\(1px \+ 1em\);\s+d: #/);
+}
+
+async function testImports() {
+    const loadedUrls = [path.resolve('src/a.less'), path.resolve('src/i.less')];
+    assert.deepEqual(mapRenderResult({ css: '', loadedUrls }, { filename: 'src/a.less' }).imports, [loadedUrls[1]]);
+    // When this fails, Jess has started to list the files: drop the length check
+    // in mapRenderResult, add `lessc --depends`, and test the list here.
+    const { imports } = await less.render('@import "i.less";', { filename: 'src/a.less' });
+    assert.equal(imports, undefined, 'the pinned Jess does not report the files a compile reads');
+}
+
+function testLesscFlags() {
+    const { stdout: help } = lessc(['--help']);
+    const listed = [...help.matchAll(/(?:^ {2}|, )(-[\w-]+)/gm)].map((match) => match[1]);
+    // Each accepted spelling, as a user types it.
+    const accepted = [
+        '-h', '--help', '-v', '--version', '-Ishared', '--include-path=shared', '-s', '--silent', '--quiet', '--verbose',
+        '--no-color', '-l', '--lint', '-x', '--compress', '--collapse-nesting', '-m=always', '--math=always',
+        '--unit-mode=strict', '--module-mode=auto', '--global-var=a=b', '--modify-var=a=b', '--plugin=test',
+        '--allow-remote-imports=a.com', '-rp=x', '--rootpath=x', '-ru=local', '--rewrite-urls=all', '--url-args=x',
+        '--source-map', '--source-map-inline', '--source-map-include-source', '--source-map-rootpath=x',
+        '--source-map-basepath=x', '--source-map-url=x', '-sm=on', '--strict-math=Yes', '-su=off', '--strict-units',
+        '--line-numbers=all', '--strict-imports'
+    ];
+    write('node_modules/less-plugin-test/index.js',
+        'module.exports = class { constructor(o) { this.o = o; } install(l, m, f) { const { o } = this; f.add("opt", () => o || "none"); } };');
+    write('p.less', '.a { b: 1 + 1; c: opt(); }');
+    for (const flag of accepted) {
+        const { status, stderr } = lessc([flag, 'p.less']);
+        if (flag.startsWith('--allow-remote-imports')) {
+            assert.doesNotMatch(stderr, /not supported/, flag);
+        } else {
+            assert.equal(status, 0, `${flag}: ${stderr}`);
+        }
+    }
+    const names = accepted.map((flag) => flag === '-Ishared' ? '-I' : flag.replace(/=.*/, ''));
+    assert.deepEqual([...new Set(listed)].map((flag) => flag === '-IPATH' ? '-I' : flag).filter((flag, i, all) => all.indexOf(flag) === i).sort(),
+        names.sort(), 'lessc --help lists exactly the accepted flags');
+
+    for (const flag of ['-m=parens', '-sm=on', '--strict-math=TRUE']) {
+        assert.match(lessc([flag, 'p.less']).stdout, /b: 1 \+ 1;/, flag);
+    }
+    assert.match(lessc(['--plugin=test=7', 'p.less']).stdout, /c: 7;/);
+    assert.match(lessc(['--test', 'p.less']).stdout, /c: none;/);
+    assert.match(lessc(['--line-numbers=all', 'p.less']).stderr, /dump-line-numbers-option/);
+    assert.equal(lessc(['--lint', 'p.less']).stdout, '');
+    write('bad.less', '.a {');
+    for (const args of [['--lint', 'bad.less'], ['--math=bogus', 'p.less'], ['--strict-math=2', 'p.less'], ['--plugin=nope', 'p.less'],
+        ['--line-numbers=x', 'p.less'], ['p.less', 'a.css', 'b.css'], []]) {
+        const { status, stdout, stderr } = lessc(args);
+        assert.equal(status, 1, args.join(' '));
+        assert.equal(stdout, '');
+        assert.notEqual(stderr, '');
+    }
+}
+
+function testLesscFiles() {
+    write('src/p.less', '@import "s.less"; .p { c: d; }');
+    assert.match(lessc(['-Ishared', 'src/p.less']).stdout, /\.s \{/, 'a relative -I is resolved from the working directory');
+    assert.match(lessc(['-'], { input: '@import "src/i.less";' }).stdout, /\.i \{/);
+
+    lessc(['-Ishared', 'src/p.less', 'out.wxss']);
+    assert.match(readFileSync('out.wxss', 'utf8'), /\.p \{/, 'the output file may have any extension');
+
+    assert.match(lessc(['bad.less']).stderr, /\u001b\[/);
+    assert.doesNotMatch(lessc(['bad.less'], { env: { NO_COLOR: '1' } }).stderr, /\u001b/);
+
+    const sources = (...flags) => {
+        const { status, stderr } = lessc(['-Ishared', ...flags, 'src/p.less', 'dist/main.css']);
+        assert.equal(status, 0, stderr);
+        const inline = /base64,(\S+)/.exec(readFileSync('dist/main.css', 'utf8'));
+        const json = inline ? Buffer.from(inline[1], 'base64') : readFileSync('dist/main.css.map');
+        return JSON.parse(json.toString()).sources;
+    };
+    assert.deepEqual(sources('--source-map'), ['../shared/s.less', '../src/p.less']);
+    assert.deepEqual(sources('--source-map-inline'), ['../shared/s.less', '../src/p.less']);
+    assert.deepEqual(sources('--source-map', '--source-map-basepath=src'), ['../shared/s.less', 'p.less']);
+    assert.deepEqual(sources('--source-map', '--source-map-basepath=.'), ['shared/s.less', 'src/p.less']);
+}
+
+function testTypes() {
+    const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+    symlinkSync(packageRoot, 'node_modules/less', 'junction');
+    const body = `
+const options: LessRenderOptions = { math: 'always', paths: 'x', sourceMap: { sourceMapFileInline: true } };
+less.render('.a{}', options).then((result: LessRenderResult) => { const css: string = result.css; const files: string[] | undefined = result.imports; });
+less.renderFile('a.less').catch((error: LessError) => { const at: number = error.line; });
+less.render('.a{}', (error, result) => { const css: string | undefined = result?.css; });
+render('.a{}');
+// @ts-expect-error not a math mode
+less.render('.a{}', { math: 'bogus' });
+`;
+    const types = 'type LessRenderOptions, type LessRenderResult, type LessError';
+    write('esm.mts', `import less, { render, ${types} } from 'less';${body}`);
+    write('cjs.cts', `import less, { render, ${types} } from 'less';${body}
+import required = require('less');
+required.render('.a{}').then(({ css }) => css.length);
+`);
+    for (const flags of [['--module', 'nodenext'], ['--module', 'esnext', '--moduleResolution', 'bundler']]) {
+        const files = flags.includes('bundler') ? ['esm.mts'] : ['esm.mts', 'cjs.cts'];
+        const { status, stdout } = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--target', 'es2022', ...flags, ...files], { encoding: 'utf8' });
+        assert.equal(status, 0, stdout);
+    }
+}
+
+try {
+    await testOptionValues();
+    await testRelativePaths();
+    await testConfigPrecedence();
+    await testImports();
+    testLesscFlags();
+    testLesscFiles();
+    testTypes();
+} finally {
+    process.chdir(startDir);
+    rmSync(dir, { recursive: true, force: true });
+}
+
+console.log('Less 5 options, lessc and types passed');

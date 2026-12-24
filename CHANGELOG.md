@@ -21,12 +21,25 @@ what is intentionally not carried over from Less 4.
   Less functions it uses.
 - Documents `@expose`: change variables while the page runs, with no compiler in the
   browser. `vite-plugin-jess` and `rollup-plugin-jess` generate the script.
+- Adds TypeScript types, for `import` and `require`.
+- A relative `filename` or `paths` entry is resolved from the working directory. An
+  error's `filename` is now absolute.
+- An option passed to `less.render` or `lessc` wins over the same setting in a
+  `styles.config`; the config's `compile` modes and URL options now apply.
+- `strictMath` and `relativeUrls` work again, with a deprecation warning. An invalid
+  `math` or `rewriteUrls` is an error. Adds `lint` and `allowRemoteImports`.
+- `lessc` takes `--lint`, `--plugin`, `--allow-remote-imports`, `--strict-math`,
+  `--line-numbers`, `--strict-imports`, and the short forms `-m=`, `-ru=`, `-rp=` and
+  `-sm=`. It writes any output file name, reads `NO_COLOR`, exits 1 with no input,
+  and names source-map sources relative to the map.
 
 #### Known issues
 
 - In the default nested output, an `all` extend can miss some selectors in a
   large stylesheet: the Less port of Bootstrap 4 misses `.container-sm` to
   `.container-xl` in one `.navbar` rule. `collapseNesting` output has them.
+- `result.imports` is `undefined`, and `lessc --depends` is rejected: the compiler does
+  not report the files it reads yet.
 
 
 ### v5.0.0-alpha.22 (2026-12-22)

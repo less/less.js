@@ -156,7 +156,7 @@ export interface LessStatic {
   logger: LessLogger;
   lesscHelper: { stylize(text: string, style: string): string; printUsage(): void };
   /** The Jess compiler class; its types are in `@jesscss/compiler`. */
-  Compiler: new (...args: any[]) => any;
+  Compiler: new (...args: never[]) => unknown;
 }
 
 export const version: LessStatic['version'];

@@ -144,6 +144,9 @@ async function loadPlugin({ arg, name, value }) {
   } else if (value !== undefined) {
     plugin.setOptions?.(value);
   }
+  if (typeof plugin?.install !== 'function') {
+    failUnsupportedOption(arg, `${file} is not a Less plugin`);
+  }
   return plugin;
 }
 

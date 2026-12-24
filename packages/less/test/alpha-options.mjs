@@ -162,6 +162,8 @@ function testLesscFlags() {
     assert.match(lessc(['--line-numbers=all', 'p.less']).stderr, /dump-line-numbers-option/);
     assert.equal(lessc(['--lint', 'p.less']).stdout, '');
     write('bad.less', '.a {');
+    write('node_modules/notplugin/index.js', 'module.exports = { run() {} };');
+    assert.match(lessc(['--notplugin', 'p.less']).stderr, /is not a Less plugin/);
     for (const args of [['--lint', 'bad.less'], ['--math=bogus', 'p.less'], ['--strict-math=2', 'p.less'], ['--plugin=nope', 'p.less'],
         ['--line-numbers=x', 'p.less'], ['p.less', 'a.css', 'b.css'], []]) {
         const { status, stdout, stderr } = lessc(args);

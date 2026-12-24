@@ -10,7 +10,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
+import path from 'node:path';
 import { Compiler } from '@jesscss/compiler';
 import { LessCompiler } from './less-compiler.js';
 import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
@@ -85,9 +86,9 @@ function getCompiler(configOptions) {
  * Render Less source to CSS.
  *
  * @param {string} input - Less source string
- * @param {import('./options.js').LessRenderOptions} [options={}]
+ * @param {import('./index.cjs').LessRenderOptions} [options={}]
  * @param {Function} [callback] - Optional Node-style callback(err, result)
- * @returns {Promise<import('./options.js').LessRenderResult>}
+ * @returns {Promise<import('./index.cjs').LessRenderResult>}
  */
 function render(input, options = {}, callback) {
   if (typeof options === 'function') {
@@ -95,7 +96,7 @@ function render(input, options = {}, callback) {
     options = {};
   }
   const promise = (async () => {
-    const { configOptions, filePath, sourceOptions } = createLessOptions(options, { source: input });
+    const { configOptions, filePath, sourceOptions } = createLessOptions(options);
     const compiler = getCompiler(configOptions);
 
     const result = await compiler.renderToResult(
@@ -122,20 +123,21 @@ function render(input, options = {}, callback) {
 /**
  * Render a Less file to CSS.
  *
- * @param {string} filePath - Absolute or relative path to .less file
- * @param {import('./options.js').LessRenderOptions} [options={}]
- * @returns {Promise<import('./options.js').LessRenderResult>}
+ * @param {string} file - Absolute path, or relative to the working directory
+ * @param {import('./index.cjs').LessRenderOptions} [options={}]
+ * @returns {Promise<import('./index.cjs').LessRenderResult>}
  */
-async function renderFile(filePath, options = {}) {
-  const source = await readFile(filePath, 'utf8');
-  const { configOptions, sourceOptions } = createLessOptions(options, { source });
+async function renderFile(file, options = {}) {
+  const filePath = path.resolve(file);
+  await access(filePath); // a missing entry rejects with ENOENT, not as a missing import
+  const { configOptions, sourceOptions } = createLessOptions(options);
   const compiler = getCompiler(configOptions);
 
   const result = await compiler.renderToResult(filePath, { ...configOptions, language: sourceOptions, suppressWarnings: true });
   if (result.errors?.length) {
     throw createRenderErrorFromJessDiagnostic(result, filePath);
   }
-  return mapRenderResult(result, options);
+  return mapRenderResult(result, { ...options, filename: filePath });
 }
 
 /**
@@ -149,7 +151,7 @@ async function renderFile(filePath, options = {}) {
  * (registry -> defineFunction bridge + tree-node shims) is built. Tracked for
  * the broader Less-runner/API-parity work; see also test/less-test.js guards.
  *
- * @type {import('./types.js').LessStatic}
+ * @type {import('./index.cjs').LessStatic}
  */
 const less = {
   version: lessVersion,

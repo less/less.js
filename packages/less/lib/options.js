@@ -3,7 +3,9 @@
  * @module less/lib/options
  */
 
-import lessPlugin, { prepareLessRootSource } from '@jesscss/plugin-less';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import lessPlugin, { LessPluginResolver, prepareLessRootSource } from '@jesscss/plugin-less';
 import { lessCompatPlugin } from '@jesscss/plugin-less-compat';
 import { logger } from './logger.js';
 
@@ -72,11 +74,56 @@ function resolveCollapseNesting(value) {
 }
 
 /**
+ * A Less 4 boolean option that is now a deprecated alias of `name`: `true` is
+ * `name: whenTrue`, a falsy value sets nothing, and an explicit `name` wins
+ * without a warning.
+ * @param {import('./index.cjs').LessRenderOptions} opts
+ * @param {string} alias
+ * @param {string} name
+ * @param {string} whenTrue
+ * @param {string} fallback the default of `name`, for the warning
+ * @param {string} [hint] added to the warning for a falsy value
+ */
+function resolveAlias(opts, alias, name, whenTrue, fallback, hint = '') {
+  if (opts[name] !== undefined || opts[alias] === undefined) {
+    return opts[name];
+  }
+  const on = Boolean(opts[alias]);
+  logger.warn(
+    `${alias} is deprecated; use ${name}. ${alias}: ${String(opts[alias])} now means `
+    + (on ? `${name}: '${whenTrue}'` : `the default, ${name}: '${fallback}'${hint}`)
+  );
+  return on ? whenTrue : undefined;
+}
+
+/**
+ * The opt-in plugin that fetches `@import`s from the `allowRemoteImports` hosts.
+ * It is a separate install; it rejects an empty list or a malformed host itself.
+ * @param {unknown} hosts
+ */
+function createRemoteImportPlugin(hosts) {
+  if (!Array.isArray(hosts) || !hosts.every((host) => typeof host === 'string')) {
+    throw new TypeError(`allowRemoteImports must be an array of host names; got ${JSON.stringify(hosts)}`);
+  }
+  let plugin;
+  try {
+    plugin = createRequire(import.meta.url)('@jesscss/plugin-remote-import');
+  } catch (error) {
+    // Only the package itself being absent is "not installed".
+    if (error?.code === 'MODULE_NOT_FOUND' && error.message.includes("'@jesscss/plugin-remote-import'")) {
+      throw new Error('allowRemoteImports needs @jesscss/plugin-remote-import. Install it next to less.');
+    }
+    throw error;
+  }
+  return plugin.remoteImportPlugin({ allow: hosts });
+}
+
+/**
  * Build the compiler's `output.sourceMap` value from Less options. Source maps
  * are enabled when `sourceMap` is truthy; the object form (or the flat legacy
  * `sourceMap*` options) configures the details. Returns `undefined` when no
  * source map is requested.
- * @param {import('./options.js').LessRenderOptions} opts
+ * @param {import('./index.cjs').LessRenderOptions} opts
  * @returns {undefined | true | Record<string, unknown>}
  */
 function resolveSourceMap(opts) {
@@ -98,56 +145,68 @@ function resolveSourceMap(opts) {
       config[key] = opts[key];
     }
   }
+  // The compiler strips the basepath from absolute source paths, so a relative
+  // one is made absolute. It is also stripped from the annotation URL, which
+  // stays relative: that part is done here.
+  const basepath = config.sourceMapBasepath;
+  if (basepath && !path.isAbsolute(basepath)) {
+    config.sourceMapBasepath = path.resolve(basepath);
+    const prefix = `${basepath.replace(/\\/g, '/').replace(/\/$/, '')}/`;
+    for (const key of ['sourceMapURL', 'sourceMapFilename']) {
+      if (config[key]?.startsWith(prefix)) {
+        config[key] = config[key].slice(prefix.length);
+      }
+    }
+  }
   return Object.keys(config).length > 0 ? config : true;
 }
 
 /**
  * Map Less render options to Jess compiler config.
- * @param {import('./options.js').LessRenderOptions} [options] Less-style options
+ * @param {import('./index.cjs').LessRenderOptions} [options] Less-style options
  * @returns {{ configOptions: object, filePath?: string, sourceOptions: { less?: Record<string, unknown> } }}
  */
 export function createLessOptions(options) {
   const opts = options || {};
   validateAlphaOptions(opts);
-  const filePath = opts.filename || undefined;
+  // Absolute, so imports, error filenames and source maps all name one file.
+  const filePath = opts.filename ? path.resolve(opts.filename) : undefined;
   const lessPlugins = Array.isArray(opts.plugins) ? opts.plugins : [];
   const skipLessCompat =
     opts.__jessSkipLessCompatWhenPluginFree === true && lessPlugins.length === 0;
 
-  const math = /** @type {number|string|undefined} */ (opts.math);
-  const mathMode =
-    math === 0 || math === 'always' ? 'always' :
-    math === 2 || math === 'parens' || math === 'strict' ? 'parens' :
-    'parens-division';
-
-  // `unitMode` is the option ('loose' | 'preserve' | 'strict'); `strictUnits`
-  // is its deprecated boolean alias: true → 'strict'; false means "not strict",
-  // i.e. the default ('preserve') — never the Less 4.x 'loose' fold, which only
-  // an explicit `unitMode: 'loose'` selects. Any use warns so the mapping is
-  // never discovered by staring at output. Left unset so the compiler default applies.
-  const unitMode = opts.unitMode !== undefined ? opts.unitMode
-    : opts.strictUnits === true ? 'strict'
-    : undefined;
-  if (opts.strictUnits !== undefined && opts.unitMode === undefined) {
-    logger.warn(
-      `strictUnits is deprecated; use unitMode. strictUnits: ${String(opts.strictUnits)} now means `
-      + `unitMode: '${unitMode ?? 'preserve'}'${opts.strictUnits ? '' : " (Less 4.x unit folding is unitMode: 'loose')"}`
-    );
+  const { rewriteUrls: urls } = opts;
+  if (urls !== undefined && typeof urls !== 'boolean' && !['all', 'local', 'off'].includes(urls)) {
+    throw new Error(`rewriteUrls must be 'all', 'local', 'off', true or false; got ${JSON.stringify(urls)}`);
   }
 
-  // URL rewriting lives on the Less plugin (it rewrites `url(...)` during
-  // serialization), not in `output`. Only forward keys the caller set so the
-  // plugin's own v5 defaults apply otherwise.
-  const lessPluginOptions = {};
-  if (opts.rootpath !== undefined) lessPluginOptions.rootpath = opts.rootpath;
-  if (opts.rewriteUrls !== undefined) lessPluginOptions.rewriteUrls = opts.rewriteUrls;
-  if (opts.urlArgs !== undefined) lessPluginOptions.urlArgs = opts.urlArgs;
-  if (opts.processImports !== undefined) lessPluginOptions.processImports = opts.processImports;
-  if (opts.moduleMode !== undefined) lessPluginOptions.moduleMode = opts.moduleMode;
+  // The options the caller set, as the config's `language.less` block. The
+  // compiler merges them over a `styles.config`, so an explicit option wins and
+  // the config applies to the rest. The compiler and the Less plugin check the
+  // mode values, and warn about the options that no longer have an effect.
+  // `strictUnits: false` means "not strict", never the Less 4 'loose' fold.
+  const language = {
+    math: resolveAlias(opts, 'strictMath', 'math', 'parens', 'parens-division'),
+    unitMode: resolveAlias(opts, 'strictUnits', 'unitMode', 'strict', 'preserve',
+      " (Less 4 unit folding is unitMode: 'loose')"),
+    rewriteUrls: resolveAlias(opts, 'relativeUrls', 'rewriteUrls', 'all', 'off'),
+  };
+  for (const key of [
+    'moduleMode', 'rootpath', 'urlArgs', 'processImports', 'allowLeakyScope',
+    'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure'
+  ]) {
+    language[key] = opts[key];
+  }
+  for (const key of Object.keys(language)) {
+    if (language[key] === undefined) delete language[key];
+  }
 
-  const plugins = [lessPlugin(lessPluginOptions)];
+  const plugins = [lessPlugin()];
   if (!skipLessCompat) {
     plugins.push(lessCompatPlugin({ plugins: lessPlugins }));
+  }
+  if (opts.allowRemoteImports !== undefined) {
+    plugins.push(createRemoteImportPlugin(opts.allowRemoteImports));
   }
 
   // The projection/serialization options the compiler reads off `output`:
@@ -170,16 +229,23 @@ export function createLessOptions(options) {
 
   const configOptions = {
     compile: {
-      searchPaths: opts.paths || [],
-      mathMode,
-      ...(unitMode !== undefined && { unitMode }),
+      searchPaths: resolveSearchPaths(opts.paths),
       plugins,
     },
     output,
-    language: {},
+    language: Object.keys(language).length > 0 ? { less: language } : {},
   };
 
   return { configOptions, filePath, sourceOptions: resolveSourceOptions(opts) };
+}
+
+/**
+ * A relative search path is looked up from the working directory, then from the
+ * importing file's folder (what the compiler does with a relative one).
+ * @param {string|string[]} [paths]
+ */
+function resolveSearchPaths(paths = []) {
+  return [paths].flat().flatMap((dir) => path.isAbsolute(dir) ? [dir] : [path.resolve(dir), dir]);
 }
 
 /**
@@ -187,7 +253,7 @@ export function createLessOptions(options) {
  * before it, `modifyVars` after it (`prepareLessRootSource` in
  * `@jesscss/plugin-less`). They go in the per-render config, not the cached
  * compiler's, so a new set of variables never makes a new compiler.
- * @param {import('./options.js').LessRenderOptions} opts
+ * @param {import('./index.cjs').LessRenderOptions} opts
  * @returns {{ less?: Record<string, unknown> }}
  */
 function resolveSourceOptions(opts) {
@@ -229,6 +295,20 @@ export function prepareEntrySource(source, context) {
 }
 
 /**
+ * The compiler hooks the Node and browser builds share. The Less plugin is
+ * rebuilt from the options resolved for each render (the caller's over a
+ * `styles.config`), because it reads the URL options from its constructor.
+ */
+export function lessCompilerHooks() {
+  const resolver = new LessPluginResolver();
+  return {
+    prepareSource: prepareEntrySource,
+    normalizeConfiguredPlugin: (plugin, context) =>
+      plugin.name === 'less' ? resolver.normalizeConfiguredPlugin(plugin, context) : plugin,
+  };
+}
+
+/**
  * Stable compiler cache key for a Jess compiler configured from Less options.
  * @param {object} configOptions Jess compiler config
  * @returns {string}
@@ -240,25 +320,30 @@ export function getCompilerCacheKey(configOptions) {
 /**
  * Map Jess render result to Less-style result.
  * @param {import('./options.js').JessRenderResult} result Jess compiler result
- * @param {import('./options.js').LessRenderOptions} [options] Original Less options
- * @returns {import('./options.js').LessRenderResult}
+ * @param {import('./index.cjs').LessRenderOptions} [options] Original Less options
+ * @returns {import('./index.cjs').LessRenderResult}
  */
 export function mapRenderResult(result, options) {
   const opts = options || {};
-  /** @type {import('./options.js').LessRenderResult} */
+  /** @type {import('./index.cjs').LessRenderResult} */
   const out = {
-    css: result.css ?? '',
+    // `lint` only reports errors and warnings.
+    css: opts.lint ? '' : result.css ?? '',
   };
 
   // Less 4.x returns the source map as `result.map` (a JSON string) when one was
   // requested; forward it so `less.render(src, { sourceMap: true })` behaves the
   // same. The compiler writes the `sourceMappingURL` annotation into `css` itself.
-  if (result.map !== undefined) {
+  if (result.map !== undefined && !opts.lint) {
     out.map = result.map;
   }
 
-  if (result.imports && Array.isArray(result.imports)) {
-    out.imports = result.imports;
+  // ponytail: the pinned Jess always returns `loadedUrls: []`. Leaving `imports`
+  // undefined says "not known"; an empty list would tell a watcher there are no
+  // imports. Drop the length check once Jess fills the list.
+  if (result.loadedUrls?.length > 0) {
+    const entry = opts.filename && path.resolve(opts.filename);
+    out.imports = result.loadedUrls.filter((file) => file !== entry);
   }
 
   // Structured Jess warnings (e.g. selector/parentless-ampersand). Exposed so
@@ -270,7 +355,7 @@ export function mapRenderResult(result, options) {
   return out;
 }
 
-export default { createLessOptions, getCompilerCacheKey, mapRenderResult, prepareEntrySource };
+export default { createLessOptions, getCompilerCacheKey, lessCompilerHooks, mapRenderResult, prepareEntrySource };
 
 /** What went wrong, then why (`Name not found: "@x" is undefined in this scope.`) and any note. */
 export function renderErrorMessage(diagnostic) {

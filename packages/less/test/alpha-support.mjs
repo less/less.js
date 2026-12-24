@@ -17,7 +17,8 @@ const testDataRoot = path.resolve(packageRoot(), '..', 'test-data', 'tests-unit'
 const REJECTED_OPTIONS = ['javascriptEnabled'];
 const SUPPORTED_OPTIONS = [
     'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math',
-    'globalVars', 'modifyVars', 'processImports', 'moduleMode'
+    'globalVars', 'modifyVars', 'processImports', 'moduleMode', 'paths', 'lint', 'allowRemoteImports',
+    'strictMath', 'strictUnits', 'relativeUrls', 'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure'
 ];
 
 const unsupportedForAlpha1 = [
@@ -117,7 +118,7 @@ async function assertUnsupportedSyntaxHasPreciseDiagnostic() {
             }),
             error => {
                 assert.equal(error.type, 'parse');
-                assert.equal(error.filename, 'alpha-unsupported.less');
+                assert.equal(error.filename, path.resolve('alpha-unsupported.less'));
                 assert.equal(error.line, 2);
                 assert.equal(error.column, 1);
                 assert.deepEqual(error.extract, [
@@ -146,7 +147,7 @@ async function assertBareStructuralAtRuleVariablesReject() {
         }),
         error => {
             assert.equal(error.type, 'parse');
-            assert.equal(error.filename, 'bare-at-rule-var.less');
+            assert.equal(error.filename, path.resolve('bare-at-rule-var.less'));
             assert.equal(error.line, 2);
             assert.equal(error.column, 12);
             assert.deepEqual(error.extract, [
@@ -246,7 +247,7 @@ async function assertInjectedVariablesSupported() {
             modifyVars: { c: '3' }
         }),
         error => {
-            assert.equal(error.filename, 'injected.less');
+            assert.equal(error.filename, path.resolve('injected.less'));
             assert.equal(error.line, 3);
             assert.equal(error.column, 10);
             assert.equal(error.jessErrors?.[0]?.note, undefined);

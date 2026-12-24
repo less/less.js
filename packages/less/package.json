@@ -27,13 +27,20 @@
 		"lessc": "bin/lessc"
 	},
 	"main": "./dist/less-node.cjs",
+	"types": "./lib/index.d.cts",
 	"unpkg": "dist/less-browser-dev.js",
 	"jsdelivr": "dist/less-browser-dev.js",
 	"exports": {
 		".": {
 			"browser": "./lib/browser-unsupported.cjs",
-			"import": "./lib/index.js",
-			"require": "./dist/less-node.cjs",
+			"import": {
+				"types": "./lib/index.d.ts",
+				"default": "./lib/index.js"
+			},
+			"require": {
+				"types": "./lib/index.d.cts",
+				"default": "./dist/less-node.cjs"
+			},
 			"default": "./lib/index.js"
 		},
 		"./lib/*": "./lib/*",

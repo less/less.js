@@ -2936,15 +2936,15 @@ const Parser = function Parser(context, imports, fileInfo, currentIndex) {
                     const chunk = parserInput.$re(re);
                     if (chunk) {
                         index.push(i);
-                        return name.push(chunk[1]);
+                        name.push(chunk[1]);
+                        return i + chunk[0].length;
                     }
                 }
 
-                match(/^(\*?)/);
-                while (true) {
-                    if (!match(RULE_PROPERTY_PARTICLE)) {
-                        break;
-                    }
+                // $re skips whitespace and comments. Only join adjacent name particles.
+                let end = match(/^(\*?)/);
+                while (parserInput.i === end) {
+                    end = match(RULE_PROPERTY_PARTICLE);
                 }
 
                 if ((name.length > 1) && match(/^((?:\+_|\+)?)\s*:/)) {

@@ -347,6 +347,20 @@ async function assertErrorNamesTheVariable() {
   });
 }
 
+// A build tool that compiles in a worker gets a structured clone of the error.
+async function assertErrorKeepsItsPositionAcrossThreads() {
+  const filename = path.resolve('t.less');
+  await assert.rejects(less.render('.a {\n  w: @nope; }', { filename }), (error) => {
+    assert.ok(error instanceof Error);
+    const { message, line, column, filename: file, stack } = structuredClone(error);
+    assert.deepEqual({ message, line, column, file }, {
+      message: 'Name not found: "@nope" is undefined in this scope.', line: 2, column: 6, file: filename
+    });
+    assert.equal(stack, error.stack);
+    return true;
+  });
+}
+
 async function assertUrlAndUnicodeRangeValuesKept() {
     const { css } = await less.render(`@container style(--a: url(http://b)) { .a { color: red; } }
 .b { c: fn(U+26, U+0-7F) (U+26); }
@@ -366,6 +380,7 @@ await assertStatusDocInSync();
 await assertUnitModeSupported();
 await assertModuleModeSupported();
 await assertErrorNamesTheVariable();
+await assertErrorKeepsItsPositionAcrossThreads();
 await assertUrlAndUnicodeRangeValuesKept();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');
 await assertFixtureRendersByteIdentical('color-functions/modern');

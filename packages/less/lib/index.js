@@ -55,7 +55,10 @@ function createRenderErrorFromJessDiagnostic(result, filePath) {
   // A position in text the compiler added (banner/globalVars/modifyVars) is
   // counted in the prepared text, not the file; the message says so, so a tool
   // that shows only message + filename:line does not point into the file.
-  const error = new Error(renderErrorMessage(diagnostic));
+  const { message, stack } = new Error(renderErrorMessage(diagnostic));
+  // Not a native Error: `postMessage` copies only the message and stack of one,
+  // so a build tool that compiles in a worker would lose the position.
+  const error = Object.assign(Object.create(Error.prototype), { message, stack });
 
   error.fix = diagnostic?.fix;
   error.type = diagnostic?.phase || 'Syntax';

@@ -430,6 +430,10 @@ function main() {
     // Use the version already in package.json as-is; never auto-increment here
     // because that would create a local commit whose tag would point to a
     // commit that is NOT on the master branch.
+    if (semver.prerelease(currentVersion)) {
+      console.error(`❌ ERROR: ${currentVersion} is a prerelease; master publishes to 'latest', so release it from 'alpha'`);
+      process.exit(1);
+    }
     const npmVersion = getNpmVersion('less');
     console.log(`📦 NPM version: ${npmVersion || '(not published)'}`);
     if (npmVersion && semver.valid(currentVersion) && !semver.gt(currentVersion, npmVersion)) {

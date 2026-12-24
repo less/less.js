@@ -192,7 +192,7 @@ node -p "require('./packages/less/package.json').version"
 
 Make sure:
 - Alpha branch is up-to-date with master
-- Current version contains `-alpha.`
+- Current version contains `-alpha.` or `-beta.`
 - Alpha base version is >= master version
 
 ## Real Publishing Test (Use with Caution)

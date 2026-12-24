@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const {
@@ -133,4 +135,14 @@ test('rejects a remote release tag that points away from HEAD', () => {
     () => verifyRemoteTagCommit('v5.0.0-alpha.1', 'abc123', 'def456'),
     /Remote tag v5\.0\.0-alpha\.1 points at abc123, which differs from HEAD def456; aborting publish/u,
   );
+});
+
+test('refuses to publish a prerelease from master, where the tag is latest', { skip: !/-/u.test(require('../packages/less/package.json').version) }, () => {
+  const run = spawnSync(process.execPath, ['scripts/bump-and-publish.js'], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    env: { ...process.env, GITHUB_REF_NAME: 'master', DRY_RUN: 'true' },
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /is a prerelease; master publishes to 'latest'/u);
 });

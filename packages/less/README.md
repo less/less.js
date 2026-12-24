@@ -58,10 +58,28 @@ console.log(output.css);
 npx lessc styles.less styles.css
 ```
 
-### Browser (development only)
+### Browser
 
-Less 5 does not compile in the browser in production. Compile ahead of time
-with Node (`less` / `lessc`); for values that change at runtime, use `@expose`.
+Less 5 compiles at build time. Nothing is parsed or compiled in the browser in
+production.
+
+To change a variable while the page runs, name it in `@expose`. It becomes a CSS
+custom property, and `vite-plugin-jess` or `rollup-plugin-jess` gives you a small
+`set()` function for it (about 0.4 KB when CSS can do the calculations):
+
+```less
+@use "#less";
+@expose brand;
+@brand: #c00;
+.button { color: @brand; border-color: @less.darken(@brand, 10%); }
+```
+
+```js
+import { set } from './theme.less';
+set({ brand: '#08f' });
+```
+
+#### Development build
 
 For development, the package ships a browser build, `dist/less-browser-dev.js`
 (also what the unpkg / jsDelivr URL for `less` serves). It defines `window.less`

@@ -134,15 +134,15 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8' });
 }
 
-const TAG = /^v?(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+))?$/;
+const TAG = /^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$/;
 
 function parseTag(tag) {
   const m = TAG.exec(tag.trim());
   if (!m) return null;
-  // A stable X.Y.Z sorts above its own -alpha.N; Infinity puts it last-wins.
+  // alpha.N < beta.N < the stable X.Y.Z.
   return {
     tag: tag.trim(),
-    nums: [+m[1], +m[2], +m[3], m[4] === undefined ? Infinity : +m[4]],
+    nums: [+m[1], +m[2], +m[3], { alpha: 0, beta: 1 }[m[4]] ?? 2, +(m[5] ?? 0)],
     isAlpha: m[4] !== undefined,
   };
 }

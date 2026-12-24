@@ -4,12 +4,15 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const semver = require('semver');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PACKAGES_DIR = path.join(ROOT_DIR, 'packages');
 const RELEASE_TITLE_PREFIX = 'chore: release v';
 const LEGACY_ALPHA_RELEASE_TITLE_PREFIX = 'chore: alpha release v';
+// The alpha branch publishes Less 5 prereleases: alphas, then betas.
+const PRERELEASE_IDS = ['alpha', 'beta'];
 
 function isAlphaBase(base) {
   return base === 'alpha';
@@ -64,10 +67,10 @@ function validateVersionForBase(base, version) {
   if (isAlphaBase(base)) {
     if (
       prerelease.length !== 2 ||
-      prerelease[0] !== 'alpha' ||
+      !PRERELEASE_IDS.includes(prerelease[0]) ||
       typeof prerelease[1] !== 'number'
     ) {
-      throw new Error(`Alpha releases must use X.Y.Z-alpha.N, got: ${version}`);
+      throw new Error(`Alpha releases must use X.Y.Z-alpha.N or X.Y.Z-beta.N, got: ${version}`);
     }
   } else if (base === 'master') {
     if (prerelease.length > 0) {
@@ -85,7 +88,7 @@ function validateAgainstNpm(base, version, npmVersion) {
     throw new Error(`Invalid npm version: ${npmVersion}`);
   }
   if (!semver.gt(version, npmVersion)) {
-    const tag = isAlphaBase(base) ? 'alpha' : 'latest';
+    const tag = isAlphaBase(base) ? semver.parse(npmVersion).prerelease[0] || 'latest' : 'latest';
     throw new Error(`Release version ${version} must be greater than npm ${tag} version ${npmVersion}`);
   }
 }
@@ -111,7 +114,7 @@ function nextVersion(base, currentVersion, npmVersion) {
     const current = semver.parse(currentVersion);
     if (
       current.prerelease.length === 2 &&
-      current.prerelease[0] === 'alpha' &&
+      PRERELEASE_IDS.includes(current.prerelease[0]) &&
       typeof current.prerelease[1] === 'number' &&
       (!publishedVersion || semver.gt(currentVersion, publishedVersion))
     ) {
@@ -121,9 +124,9 @@ function nextVersion(base, currentVersion, npmVersion) {
     const baseVersion = publishedVersion && semver.gt(publishedVersion, currentVersion)
       ? publishedVersion
       : currentVersion;
-    const match = baseVersion.match(/^(\d+\.\d+\.\d+)-alpha\.(\d+)$/);
+    const match = baseVersion.match(/^(\d+\.\d+\.\d+-(?:alpha|beta))\.(\d+)$/);
     if (match) {
-      return `${match[1]}-alpha.${parseInt(match[2], 10) + 1}`;
+      return `${match[1]}.${parseInt(match[2], 10) + 1}`;
     }
     const parsed = semver.parse(baseVersion);
     return `${parsed.major + 1}.0.0-alpha.1`;
@@ -133,6 +136,17 @@ function nextVersion(base, currentVersion, npmVersion) {
     return currentVersion;
   }
   return semver.inc(publishedVersion || currentVersion, 'patch');
+}
+
+/**
+ * The published version a release from `base` must be greater than: `latest` on
+ * master, the newer of the `alpha` and `beta` tags on the alpha branch.
+ */
+function newestPublished(base, distTags) {
+  if (!isAlphaBase(base)) return distTags.latest || '';
+  return PRERELEASE_IDS.map(id => distTags[id])
+    .filter(version => semver.valid(version))
+    .sort(semver.rcompare)[0] || '';
 }
 
 function packageFiles() {
@@ -154,7 +168,7 @@ function syncPackageVersions(base, version) {
 }
 
 function replaceChangelogVersion(content, version, previousVersion) {
-  const heading = content.match(/^(### v)(\d+\.\d+\.\d+(?:-alpha\.\d+)?)( \(\d{4}-\d{2}-\d{2}\))$/m);
+  const heading = content.match(/^(### v)(\d+\.\d+\.\d+(?:-(?:alpha|beta)\.\d+)?)( \(\d{4}-\d{2}-\d{2}\))$/m);
   if (!heading || heading[2] !== previousVersion) {
     return { changed: false, content };
   }
@@ -173,7 +187,7 @@ function currentDate() {
 
 function insertChangelogVersion(content, version, date = currentDate()) {
   const heading = `### v${version} (${date})`;
-  const firstReleaseHeading = content.match(/^### v\d+\.\d+\.\d+(?:-alpha\.\d+)? \(\d{4}-\d{2}-\d{2}\)$/m);
+  const firstReleaseHeading = content.match(/^### v\d+\.\d+\.\d+(?:-(?:alpha|beta)\.\d+)? \(\d{4}-\d{2}-\d{2}\)$/m);
 
   if (firstReleaseHeading) {
     return content.slice(0, firstReleaseHeading.index) +
@@ -196,7 +210,7 @@ function changelogUpdateForContent(content, version, previousVersion, date) {
     return { status: 'unchanged', content };
   }
 
-  const heading = content.match(/^(### v)(\d+\.\d+\.\d+(?:-alpha\.\d+)?)( \(\d{4}-\d{2}-\d{2}\))$/m);
+  const heading = content.match(/^(### v)(\d+\.\d+\.\d+(?:-(?:alpha|beta)\.\d+)?)( \(\d{4}-\d{2}-\d{2}\))$/m);
   if (!heading) {
     return { status: 'inserted', content: insertChangelogVersion(content, version, date) };
   }
@@ -247,6 +261,7 @@ function usage() {
   node scripts/release-metadata.js parse-title <base> <title>
   node scripts/release-metadata.js validate <base> <version> [npmVersion]
   node scripts/release-metadata.js validate-title-sync <base> <version> <previousVersion> [npmVersion]
+  node scripts/release-metadata.js npm-version <base>
   node scripts/release-metadata.js next-version <base> <currentVersion> [npmVersion]
   node scripts/release-metadata.js sync-package-versions <base> <version>
   node scripts/release-metadata.js sync-files <base> <version> <previousVersion>`);
@@ -267,6 +282,9 @@ function main(argv = process.argv.slice(2)) {
       validateAgainstNpm(args[0], args[1], args[2] || '');
     } else if (command === 'validate-title-sync') {
       validateTitleSync(args[0], args[1], args[2], args[3] || '');
+    } else if (command === 'npm-version') {
+      const distTags = JSON.parse(execFileSync('npm', ['view', 'less', 'dist-tags', '--json'], { encoding: 'utf8' }));
+      process.stdout.write(newestPublished(args[0], distTags));
     } else if (command === 'next-version') {
       process.stdout.write(nextVersion(args[0], args[1], args[2] || ''));
     } else if (command === 'sync-package-versions') {
@@ -292,6 +310,7 @@ module.exports = {
   RELEASE_TITLE_PREFIX,
   changelogUpdateForContent,
   insertChangelogVersion,
+  newestPublished,
   nextVersion,
   parseReleaseTitle,
   readChangelogUpdate,

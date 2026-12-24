@@ -144,8 +144,8 @@ function packTemporaryLess(packDir) {
   // version here breaks this proof on every release bump. Exact cross-manifest
   // version agreement is already enforced by bump-and-publish's
   // verifyReleaseManifestVersions.
-  assert(/^\d+\.\d+\.\d+-alpha\.\d+$/.test(manifest.version),
-    `Expected Less X.Y.Z-alpha.N manifest, found ${manifest.version}`);
+  assert(/^\d+\.\d+\.\d+-(?:alpha|beta)\.\d+$/.test(manifest.version),
+    `Expected Less X.Y.Z-alpha.N or X.Y.Z-beta.N manifest, found ${manifest.version}`);
   for (const name of lessJessDependencies) {
     const specifier = String(manifest.dependencies?.[name] ?? '');
     assert(specifier === expectedJessVersion,
@@ -332,7 +332,7 @@ function assertNoUiControlSequences(value, label) {
 
 const version = run(['--version']);
 assert.equal(version.status, 0, version.stderr);
-assert.match(version.stdout, /^lessc \\d+\\.\\d+\\.\\d+-alpha\\.\\d+ \\(Less Compiler\\) \\[Jess\\]\\n$/u);
+assert.match(version.stdout, /^lessc \\d+\\.\\d+\\.\\d+-(?:alpha|beta)\\.\\d+ \\(Less Compiler\\) \\[Jess\\]\\n$/u);
 
 const stdin = run(['-'], { input: '.stdin { color: red; }\\n' });
 assert.equal(stdin.status, 0, stdin.stderr);

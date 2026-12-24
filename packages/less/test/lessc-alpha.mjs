@@ -208,7 +208,7 @@ try {
 
     const version = await runLessc(['--version']);
     assert.equal(version.code, 0, version.stderr);
-    assert.match(version.stdout, /^lessc \d+\.\d+\.\d+-alpha\.\d+ \(Less Compiler\) \[Jess\]\n$/);
+    assert.match(version.stdout, /^lessc \d+\.\d+\.\d+-(?:alpha|beta)\.\d+ \(Less Compiler\) \[Jess\]\n$/);
     assert.equal(version.stderr, '');
 
     const help = await runLessc(['--help']);

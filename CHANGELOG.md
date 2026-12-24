@@ -1,5 +1,24 @@
 ## Change Log
 
+### v5.0.0-beta.1 (2026-12-23)
+
+The first Less 5 beta. Install it with `npm install less@beta`. The
+[Less 5 feature status](packages/less/V5-STATUS.md) lists what is supported and
+what is intentionally not carried over from Less 4.
+
+#### Changes since alpha.22
+
+- Moves to Jess 2.0.0-alpha.37.
+- `@container style(--a: url(http://b))` keeps its URL.
+- `U+26` stays one value inside calls and parentheses.
+
+#### Known issues
+
+- In the default nested output, an `all` extend can miss some selectors in a
+  large stylesheet: the Less port of Bootstrap 4 misses `.container-sm` to
+  `.container-xl` in one `.navbar` rule. `collapseNesting` output has them.
+
+
 ### v5.0.0-alpha.22 (2026-12-22)
 
 #### Changes

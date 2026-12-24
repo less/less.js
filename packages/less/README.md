@@ -11,8 +11,8 @@
 > The dynamic stylesheet language. [lesscss.org](http://lesscss.org)
 
 > [!IMPORTANT]
-> This package README is for Less 5 alpha.1. Less 5 is a Jess-powered compiler
-> preview for early testing and is not yet a drop-in replacement for Less 4.x.
+> This package README is for the Less 5 beta. Less 5 is a new compiler, built
+> on Jess, and is not yet a drop-in replacement for Less 4.x.
 > It covers Node.js `less.render()`, `less.renderFile()`, and `lessc`, plus
 > variables, arithmetic, mixins, imports, and nested-rule output. Source maps,
 > URL rewriting, and `compress` now work through the `less.render()` API; the
@@ -36,20 +36,14 @@ Less extends CSS with variables, mixins, functions, nesting, and more — then c
 ## Install
 
 ```sh
-npm install less@alpha
-```
-
-For a pinned first alpha:
-
-```sh
-npm install less@5.0.0-alpha.1
+npm install less@beta
 ```
 
 ## Usage
 
 ### Node.js
 
-Less 5 alpha.1 requires Node.js `^20.19.0 || >=22.12.0`.
+Less 5 requires Node.js `^20.19.0 || >=22.12.0`.
 
 ```js
 import less from 'less';
@@ -99,7 +93,7 @@ Not carried over from the Less 4 browser build:
 
 ```html
 <link rel="stylesheet/less" href="styles.less">
-<script src="https://unpkg.com/less@alpha"></script>
+<script src="https://unpkg.com/less@beta"></script>
 ```
 
 Any other browser use of `less` (a bundler resolving `import less from 'less'`

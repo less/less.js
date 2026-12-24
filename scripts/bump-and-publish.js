@@ -212,8 +212,8 @@ function determineAlphaVersion(currentVersion, exactPublishedVersion, explicitVe
       `EXPLICIT_VERSION (${explicitVersion}) must match the committed alpha manifest (${currentVersion}); prepare the version change before publishing`
     );
   }
-  if (!semver.valid(currentVersion) || !/-alpha\.\d+$/u.test(currentVersion)) {
-    throw new Error(`Alpha manifest version must be X.Y.Z-alpha.N, received: ${currentVersion}`);
+  if (!semver.valid(currentVersion) || !/-(?:alpha|beta)\.\d+$/u.test(currentVersion)) {
+    throw new Error(`Alpha manifest version must be X.Y.Z-alpha.N or X.Y.Z-beta.N, received: ${currentVersion}`);
   }
   // Alpha manifests are intentional release inputs, never something this
   // script guesses and rewrites. In particular, a first alpha remains .1.
@@ -321,14 +321,14 @@ function verifyAlphaRepositoryState(version) {
   // carry every v4.x master hotfix, so we intentionally do NOT gate on the alpha
   // branch being "behind" master. The alpha-base >= master version check below
   // is the real guard against an alpha undercutting the published 4.x latest.
-  if (!semver.valid(version) || !/-alpha\.\d+$/u.test(version)) {
-    throw new Error(`Alpha release version must be X.Y.Z-alpha.N, received: ${version}`);
+  if (!semver.valid(version) || !/-(?:alpha|beta)\.\d+$/u.test(version)) {
+    throw new Error(`Alpha release version must be X.Y.Z-alpha.N or X.Y.Z-beta.N, received: ${version}`);
   }
   const masterPkg = JSON.parse(execSync('git show origin/master:packages/less/package.json', {
     cwd: ROOT_DIR,
     encoding: 'utf8'
   }));
-  const alphaBase = version.replace(/-alpha\.\d+$/u, '');
+  const alphaBase = version.replace(/-(?:alpha|beta)\.\d+$/u, '');
   if (!semver.gte(alphaBase, masterPkg.version)) {
     throw new Error(`Alpha base version ${alphaBase} is lower than origin/master ${masterPkg.version}`);
   }
@@ -553,19 +553,6 @@ function main() {
   if (isAlpha) {
     console.log(`\n🔍 Validating alpha branch requirements...`);
     
-    // Validation 1: Version must contain 'alpha'
-    if (!nextVersion.includes('-alpha.')) {
-      console.error(`❌ ERROR: Alpha branch version must contain '-alpha.'`);
-      console.error(`   Generated version: ${nextVersion}`);
-      console.error(`   Expected format: X.Y.Z-alpha.N`);
-      process.exit(1);
-    }
-    console.log(`✅ Version contains 'alpha' suffix: ${nextVersion}`);
-    
-    // Validation 2: Must publish with 'alpha' tag
-    // (This is enforced in the code below, but we log it for clarity)
-    console.log(`✅ Will publish with 'alpha' tag (enforced)`);
-    
     if (dryRun) {
       console.log(`✅ Repository state checks are skipped in dry-run mode`);
     } else {
@@ -588,7 +575,7 @@ function main() {
         const masterVersion = masterPkg.version;
 
         // Extract base version from alpha version (remove -alpha.X)
-        const alphaBase = nextVersion.replace(/-alpha\.\d+$/, '');
+        const alphaBase = nextVersion.replace(/-(?:alpha|beta)\.\d+$/, '');
 
         // Semver comparison using semver library
         const isGreaterOrEqual = semver.gte(alphaBase, masterVersion);
@@ -605,28 +592,8 @@ function main() {
     }
   }
   
-  // Determine NPM tag based on branch and version
-  const npmTag = isAlpha ? 'alpha' : 'latest';
-  const isAlphaVersion = nextVersion.includes('-alpha.');
-
-  // Validation: Alpha versions must use 'alpha' tag, non-alpha versions must use 'latest' tag
-  if (isAlphaVersion && npmTag !== 'alpha') {
-    console.error(`❌ ERROR: Alpha version (${nextVersion}) must be published with 'alpha' tag, not '${npmTag}'`);
-    console.error(`   Alpha versions cannot be published to 'latest' tag`);
-    process.exit(1);
-  }
-  
-  if (!isAlphaVersion && npmTag === 'alpha') {
-    console.error(`❌ ERROR: Non-alpha version (${nextVersion}) cannot be published with 'alpha' tag`);
-    console.error(`   Only versions containing '-alpha.' can be published to 'alpha' tag`);
-    process.exit(1);
-  }
-  
-  // Enforce alpha tag for alpha branch
-  if (isAlpha && npmTag !== 'alpha') {
-    console.error(`❌ ERROR: Alpha branch must publish with 'alpha' tag, not '${npmTag}'`);
-    process.exit(1);
-  }
+  // The alpha branch publishes to the tag its version names (alpha or beta).
+  const npmTag = isAlpha ? semver.parse(nextVersion).prerelease[0] : 'latest';
   
   console.log(`\n📦 Publishing packages to NPM with tag: ${npmTag}...`);
   

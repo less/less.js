@@ -109,7 +109,7 @@ export interface LessRenderResult {
   css: string;
   /** The source map as JSON text, when `sourceMap` is set. */
   map?: string;
-  /** Absolute paths of the files the imports read, without the entry file. */
+  /** Absolute paths of the files the render read: imports, modules, `@plugin` scripts, and files of `data-uri()` and `image-size()`. Not the entry file. */
   imports: string[];
   warnings?: LessDiagnostic[];
 }

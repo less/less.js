@@ -150,6 +150,9 @@ async function testFileManagers() {
     assert.equal(result.css.replace(/\s+/g, ' ').trim(), '.v { c: yes; } .i { c: d; } .o { c: d; }');
     assert.deepEqual(result.imports.sort(), ['src/i.less', 'src/outer.less', 'src/virtual/one.less'].map((file) => path.resolve(file)));
 
+    const failing = { install: (_less, manager) => manager.addFileManager(Object.assign(new FileManager(), { supports: () => true, loadFile: () => Promise.reject(new Error('no such alias')) })) };
+    await assert.rejects(less.render('@import "a";', { plugins: [failing] }), { message: 'Import "a" could not be loaded: no such alias' });
+
     write('node_modules/less-plugin-virtual/index.js', `module.exports = { install(less, ...rest) { (${virtualPlugin})(less.FileManager).install(less, ...rest); } };`);
     write('v.less', '@import "virtual:one";');
     assert.match(lessc(['--plugin=virtual', 'v.less']).stdout, /c: yes;/);

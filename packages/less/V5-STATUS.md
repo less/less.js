@@ -42,14 +42,14 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | `lint` | ✅ | ✅ | Reports errors and warnings only; `result.css` is empty. |
 | `allowRemoteImports` | ➖ | ✅ | The hosts `https` imports may be downloaded from. Needs `@jesscss/plugin-remote-import` installed next to `less`. |
 | Options in a `styles.config` file | ➖ | ✅ | An option passed to `less.render` or `lessc` wins over the same setting in the file, including its `compile` modes. |
-| `result.imports` | ✅ | ✅ | Absolute paths of the files the imports read, without the entry file. |
+| `result.imports` | ✅ | ✅ | Absolute paths of the files the render read: imports, modules, `@plugin` scripts, and files of `data-uri()` and `image-size()`. Not the entry file. |
 | TypeScript types | ➖ | ✅ | Included, for `import` and `require`. |
 | `compress` | ✅ | ✅ | Minified, but not byte-identical to Less 4 `-x` (nesting preserved by default). |
 | Source maps (`sourceMap`) | ✅ | ✅ | `lessc` writes `sources` relative to the map. Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |
 | URL rewriting (`rewriteUrls` / `rootpath` / `urlArgs`) | ✅ | ✅ | Rewrites `url(...)` references. Two known bugs: `urlArgs` is also added to a fragment (`url(#f)`), and a `../` URL drops the host of an absolute-URL `rootpath`. |
 | `globalVars` / `modifyVars` / `banner` | ✅ | ✅ | `globalVars` and `banner` go before the entry file, `modifyVars` after it. Error positions count from the file as written; an error inside the added text says so. `lessc` takes them as `--global-var=NAME=VALUE` / `--modify-var=NAME=VALUE`. Supported in Node with no warning. In the browser only the development build has `globalVars` / `modifyVars`, and using them warns (see *Browser build*). |
 | `processImports` | ✅ | ✅ | `false` drops Less `@import` rules instead of processing them; a plain CSS import (`.css`) stays as written. |
-| `javascriptEnabled` | ✅ | ❌ | JavaScript evaluation is not supported. |
+| `javascriptEnabled` | ✅ | ❌ | Inline JavaScript was removed. Load a JavaScript module with `@use`, and remove the option. |
 
 ## Plugins (`@plugin`)
 

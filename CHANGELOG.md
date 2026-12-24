@@ -8,7 +8,7 @@ what is intentionally not carried over from Less 4.
 
 #### Changes since alpha.22
 
-- Moves to Jess 2.0.0-alpha.38.
+- Moves to a newer Jess alpha, with the fixes and features below.
 - `@container style(--a: url(http://b))` keeps its URL.
 - `U+26` stays one value inside calls and parentheses.
 - `if(isdefined(@x), …)` and `if(isruleset(@x), …)` give the right answer.
@@ -22,7 +22,10 @@ what is intentionally not carried over from Less 4.
 - Plugins that load imports work, in `less.render({ plugins })` and `lessc --plugin`:
   Vite's Less support, `less-loader`, `less-plugin-npm-import` and `less-plugin-glob`.
   `less.FileManager` is the class such a plugin extends.
-- `result.imports` lists the files the imports read.
+- `result.imports` lists the files the render read: imports, modules, `@plugin` scripts,
+  and the files of `data-uri()` and `image-size()`.
+- Plugins are installed also when the stylesheet does not parse or an option is rejected,
+  so `less-loader` shows the error. The message for `javascriptEnabled` says what to do.
 - An error keeps its `line`, `column`, `filename` and `message` when a build tool
   compiles in a worker thread, so Vite 7 and 8 show where the error is.
 - Documents `@expose`: change variables while the page runs, with no compiler in the

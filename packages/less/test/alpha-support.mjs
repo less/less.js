@@ -198,6 +198,13 @@ async function assertUnsupportedApiOptionsReject() {
             `${option} must reject instead of silently no-oping`
         );
     }
+
+    // less-loader reads what its plugin set up also when the render is rejected.
+    for (const options of [{ javascriptEnabled: true }, { math: 'none' }, { rewriteUrls: 'none' }, { banner: 1 }, { modifyVars: { a: null } }]) {
+        let installs = 0;
+        await assert.rejects(less.render('', { ...options, plugins: [{ install: () => { installs++; } }] }), new RegExp(Object.keys(options)[0]));
+        assert.equal(installs, 1, `${Object.keys(options)[0]}: plugins are installed once`);
+    }
 }
 
 async function assertOutputApiOptionsSupported() {

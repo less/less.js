@@ -9,7 +9,7 @@ import lessPlugin, { LessPluginResolver, prepareLessRootSource } from '@jesscss/
 import { logger } from './logger.js';
 
 const unsupportedAlphaOptions = new Map([
-  ['javascriptEnabled', 'JavaScript evaluation is not supported'],
+  ['javascriptEnabled', 'inline JavaScript was removed. Load a JavaScript module with @use instead, and remove this option'],
 ]);
 
 function validateAlphaOptions(options) {
@@ -167,6 +167,22 @@ function resolveSourceMap(opts) {
  */
 export function createLessOptions(options) {
   const opts = options || {};
+  const plugin = lessPlugin({ plugins: opts.plugins });
+  try {
+    return mapLessOptions(opts, plugin);
+  } catch (error) {
+    // A render installs its plugins also when an option is rejected: less-loader
+    // reads what its plugin set up, and fails with an error of its own without it.
+    plugin.prewarm();
+    throw error;
+  }
+}
+
+/**
+ * @param {import('./index.cjs').LessRenderOptions} opts
+ * @param {import('@jesscss/plugin-less').LessPlugin} plugin the Less plugin, with the caller's `plugins`
+ */
+function mapLessOptions(opts, plugin) {
   validateAlphaOptions(opts);
   // Absolute, so imports, error filenames and source maps all name one file.
   const filePath = opts.filename ? path.resolve(opts.filename) : undefined;
@@ -178,8 +194,8 @@ export function createLessOptions(options) {
 
   // The options the caller set, as the config's `language.less` block. The
   // compiler merges them over a `styles.config`, so an explicit option wins and
-  // the config applies to the rest. The compiler and the Less plugin check the
-  // mode values, and warn about the options that no longer have an effect.
+  // the config applies to the rest. The Less plugin made from it here checks the
+  // mode values. The compiler warns about the options that no longer have an effect.
   // `strictUnits: false` means "not strict", never the Less 4 'loose' fold.
   const language = {
     math: resolveAlias(opts, 'strictMath', 'math', 'parens', 'parens-division'),
@@ -196,8 +212,9 @@ export function createLessOptions(options) {
   for (const key of Object.keys(language)) {
     if (language[key] === undefined) delete language[key];
   }
+  lessPlugin(language);
 
-  const plugins = [lessPlugin({ plugins: opts.plugins })];
+  const plugins = [plugin];
   if (opts.allowRemoteImports !== undefined) {
     plugins.push(createRemoteImportPlugin(opts.allowRemoteImports));
   }
@@ -343,9 +360,11 @@ export function mapRenderResult(result, options) {
 
 export default { createLessOptions, getCompilerCacheKey, lessCompilerHooks, mapRenderResult, prepareEntrySource };
 
-/** What went wrong, then why (`Name not found: "@x" is undefined in this scope.`) and any note. */
+/** What went wrong, then why (`Name not found: "@x" is undefined in this scope.`) and any note, each said once. */
 export function renderErrorMessage(diagnostic) {
   const { message = 'Less render failed', reason, note } = diagnostic ?? {};
-  const text = reason ? `${message.replace(/\.$/, '')}: ${reason}` : message;
+  // `Import "a" could not be loaded: <why>` already says why.
+  const why = message.split(': ').slice(1).join(': ');
+  const text = reason && !(why && reason.includes(why)) ? `${message.replace(/\.$/, '')}: ${reason}` : message;
   return note ? `${text.replace(/\.$/, '')}. ${note}` : text;
 }

@@ -34,6 +34,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
 | `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens`. |
+| `moduleMode` | ➖ | ✅ | `auto` (default) / `modern`. `modern` puts every file in modern mode, where Less functions are imported with `@use`. |
 | `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` / `preserve` (default) / `strict`. |
 | `compress` | ✅ | ✅ | Minified, but not byte-identical to Less 4 `-x` (nesting preserved by default). |
 | Source maps (`sourceMap`) | ✅ | ✅ | Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |

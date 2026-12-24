@@ -17,7 +17,7 @@ const testDataRoot = path.resolve(packageRoot(), '..', 'test-data', 'tests-unit'
 const REJECTED_OPTIONS = ['javascriptEnabled'];
 const SUPPORTED_OPTIONS = [
     'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math',
-    'globalVars', 'modifyVars', 'processImports'
+    'globalVars', 'modifyVars', 'processImports', 'moduleMode'
 ];
 
 const unsupportedForAlpha1 = [
@@ -293,6 +293,14 @@ async function assertProcessImportsSupported() {
     assert.match(unprocessed, /@import url\("https:\/\/example\.com\/a\.css"\)/, 'a CSS import stays');
 }
 
+async function assertModuleModeSupported() {
+    const source = '.x { width: min(2px, 1px); }\n';
+    assert.match((await less.render(source, {})).css, /width: 1px/, 'Less functions are available by default');
+    assert.match((await less.render(source, { moduleMode: 'auto' })).css, /width: 1px/, 'auto is the default');
+    assert.match((await less.render(source, { moduleMode: 'modern' })).css, /width: min\(2px, 1px\)/, 'modern leaves min() to CSS');
+    await assert.rejects(less.render(source, { moduleMode: 'nope' }), /moduleMode/, 'an unknown mode must reject');
+}
+
 async function assertUnitModeSupported() {
     const source = '.x { width: 1px + 3em; }\n';
     // `unitMode` is the option; `strictUnits` is its deprecated boolean alias.
@@ -339,6 +347,7 @@ await assertInjectedVariablesSupported();
 await assertProcessImportsSupported();
 await assertStatusDocInSync();
 await assertUnitModeSupported();
+await assertModuleModeSupported();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');
 await assertFixtureRendersByteIdentical('color-functions/modern');
 await assertFixtureRendersByteIdentical('math-css-vars/math-css-vars');

@@ -41,6 +41,7 @@ const lesscHelper = {
     console.log('  -x, --compress               Compress output by removing whitespace.');
     console.log('  --math=MODE                  Math mode: parens-division (default), always, or parens.');
     console.log('  --unit-mode=MODE             Unit handling in math: preserve (default), strict, or loose (Less 4.x guessing).');
+    console.log('  --module-mode=MODE           Less functions: auto (default: per file), or modern (always imported with @use).');
     console.log('  --strict-units[=on|off]      Deprecated: on is --unit-mode=strict, off is the default (preserve).');
     console.log('  --source-map[=FILE]          Emit a source map (FILE, or <destination>.map by default).');
     console.log('  --source-map-inline          Embed the source map as a data URI instead of a file.');

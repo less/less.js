@@ -11,6 +11,8 @@ what is intentionally not carried over from Less 4.
 - Moves to Jess 2.0.0-alpha.37.
 - `@container style(--a: url(http://b))` keeps its URL.
 - `U+26` stays one value inside calls and parentheses.
+- Adds `moduleMode` (`lessc --module-mode`): `modern` makes every file import the
+  Less functions it uses.
 - Documents `@expose`: change variables while the page runs, with no compiler in the
   browser. `vite-plugin-jess` and `rollup-plugin-jess` generate the script.
 

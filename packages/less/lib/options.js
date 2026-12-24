@@ -143,6 +143,7 @@ export function createLessOptions(options) {
   if (opts.rewriteUrls !== undefined) lessPluginOptions.rewriteUrls = opts.rewriteUrls;
   if (opts.urlArgs !== undefined) lessPluginOptions.urlArgs = opts.urlArgs;
   if (opts.processImports !== undefined) lessPluginOptions.processImports = opts.processImports;
+  if (opts.moduleMode !== undefined) lessPluginOptions.moduleMode = opts.moduleMode;
 
   const plugins = [lessPlugin(lessPluginOptions)];
   if (!skipLessCompat) {

@@ -21,6 +21,11 @@ export interface LessRenderOptions {
    * deprecated alias for `'native'`.
    */
   collapseNesting?: boolean | 'native' | 'compact';
+  /**
+   * Whether Less functions need importing: `'auto'` (default) decides per file,
+   * `'modern'` puts every file in modern mode (`@use "#less"`).
+   */
+  moduleMode?: 'auto' | 'modern';
   /** Minified output. */
   compress?: boolean;
   /** Prepend a path to every rewritten `url(...)` and imported reference. */

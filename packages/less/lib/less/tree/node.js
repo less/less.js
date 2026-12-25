@@ -70,7 +70,14 @@ class Node {
     get type() { return ''; }
 
     constructor() {
-        /** @type {Node | null} */
+        /**
+         * Internal link used for source locations. It can be null even for a
+         * nested node, and evaluation can change the tree without updating it.
+         * Plugin visitors should track their own traversal context. For example,
+         * push the current declaration in visitDeclaration and pop it in
+         * visitDeclarationOut to identify the declaration containing a color.
+         * @type {Node | null}
+         */
         this.parent = null;
         /** @type {number | undefined} */
         this.visibilityBlocks = undefined;

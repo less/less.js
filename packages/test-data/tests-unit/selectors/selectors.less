@@ -249,3 +249,18 @@ a:is(.b, :is(.c), :has(div)) {
 :is(:where(:has(.foo)), :not(:has(.bar))) {
   color: purple;
 }
+
+// A closing parenthesis in an attribute string is not the end of the pseudo-class.
+a:not([href$=")"]) {
+  color: red;
+}
+
+.button {
+  &:is([data-key='it\'s )'], &-@{theme}) {
+    color: blue;
+  }
+}
+
+:lang(/* user's locale */ "en-GB", "en-US") {
+  color: green;
+}

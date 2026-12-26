@@ -32,6 +32,15 @@ const RULE_PROPERTY_PARTICLE = new RegExp(
     `^((?:[\\w-]+)|(?:@\\{${VARIABLE_WITH_LOOKUPS}\\})|(?:\\$\\{[\\w-]+\\}))`
 );
 
+// Keep the literal shortcut for simple arguments (including :lang("en")).
+// The closing ')' must not be inside a string, comment or escape. Leave
+// nested parentheses, parent selectors and interpolation to the full parser.
+const SELECTOR_STRING = /"(?:[^&()@"\\]|\\[^&()@])*"|'(?:[^&()@'\\]|\\[^&()@])*'/;
+const SELECTOR_COMMENT = /\/\*(?:[^&()@*]|\*(?!\/))*\*\//;
+const SIMPLE_SELECTOR_PARENS = new RegExp(
+    String.raw`^\((?:[^&()@'"\\/]|\\[^&()@]|\/(?!\*)|${SELECTOR_STRING.source}|${SELECTOR_COMMENT.source})+\)`
+);
+
 //
 // less.js - parser
 //
@@ -1518,7 +1527,7 @@ const Parser = function Parser(context, imports, fileInfo, currentIndex) {
                     // eslint-disable-next-line no-control-regex
                     parserInput.$re(/^(?:[.#]?|:*)(?:[\w-]|[^\x00-\x9f]|\\(?:[A-Fa-f0-9]{1,6} ?|[^A-Fa-f0-9]))+/) ||
                     parserInput.$char('*') || parserInput.$char('&') || this.attribute() ||
-                    parserInput.$re(/^\([^&()@]+\)/) ||  parserInput.$re(/^[.#:](?=@)/) ||
+                    parserInput.$re(SIMPLE_SELECTOR_PARENS) || parserInput.$re(/^[.#:](?=@)/) ||
                     this.entities.variableCurly();
 
                 if (!e) {

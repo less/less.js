@@ -221,3 +221,12 @@ a:is(.b, :is(.c), :has(div)) {
 :is(:where(:has(.foo)), :not(:has(.bar))) {
   color: purple;
 }
+a:not([href$=")"]) {
+  color: red;
+}
+.button:is([data-key='it\'s )'], .button-blood) {
+  color: blue;
+}
+:lang(/* user's locale */ "en-GB", "en-US") {
+  color: green;
+}

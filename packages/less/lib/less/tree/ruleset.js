@@ -766,13 +766,23 @@ class Ruleset extends Node {
                 if (combinator.emptyOrWhitespace && !parentEl.combinator.emptyOrWhitespace) {
                     combinator = parentEl.combinator;
                 }
+
+                // A nested at-rule inserts an implicit &. Keep the parent's location
+                // on the selector too, since getIndex() falls back to it at offset 0.
+                let source = replacedElement;
+                if (originalSelector.mediaEmpty) {
+                    source = parentEl;
+                    newJoinedSelector._index = parentEl._index;
+                    newJoinedSelector._fileInfo = parentEl._fileInfo;
+                }
+
                 // join the elements so far with the first part of the parent
                 newJoinedSelector.elements.push(new Element(
                     combinator,
                     parentEl.value,
                     replacedElement.isVariable,
-                    replacedElement._index,
-                    replacedElement._fileInfo
+                    source._index,
+                    source._fileInfo
                 ));
                 newJoinedSelector.elements = newJoinedSelector.elements.concat(addPath[0].elements.slice(1));
             }

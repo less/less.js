@@ -22,14 +22,13 @@ let output = null;
 let silent = false;
 let quiet = false;
 let verbose = false;
+let depends = false;
 let sourceMapEnabled = false;
 let sourceMapExplicitFile = null;
 const sourceMapOptions = {};
 const plugins = [];
 
 const unsupportedOptions = new Map([
-  ['-M', 'use `imports` in the result of less.render()'],
-  ['--depends', 'use `imports` in the result of less.render()'],
   ['--clean-css', 'use --compress'],
   ['--js', 'inline JavaScript was removed; load a JavaScript module with @use'],
   ['--no-js', 'inline JavaScript was removed'],
@@ -140,12 +139,17 @@ async function loadPlugin({ arg, name, value }) {
   const module = await import(pathToFileURL(file).href);
   let plugin = module.default ?? module;
   if (typeof plugin === 'function') {
-    plugin = new plugin(value);
-  } else if (value !== undefined) {
-    plugin.setOptions?.(value);
+    plugin = new plugin();
   }
   if (typeof plugin?.install !== 'function') {
     failUnsupportedOption(arg, `${file} is not a Less plugin`);
+  }
+  if (value !== undefined) {
+    if (typeof plugin.setOptions !== 'function') {
+      failUnsupportedOption(arg, `the plugin ${name} does not take options`);
+    }
+    // The plugin parses the text itself.
+    plugin.setOptions(value);
   }
   return plugin;
 }
@@ -188,6 +192,10 @@ function parseArgs() {
     }
     if (arg === '--lint' || arg === '-l') {
       options.lint = true;
+      continue;
+    }
+    if (arg === '--depends' || arg === '-M') {
+      depends = true;
       continue;
     }
     const mathMatch = arg.match(/^(?:--math|-m)=(.+)$/);
@@ -409,12 +417,24 @@ function relativizeSources(result, mapFilePath) {
   }
 }
 
+// A makefile rule: the CSS file, then the files it is rebuilt for.
+function makeRule(target, files) {
+  const [name, ...needs] = [target, ...files].map((file) =>
+    path.relative('', file).split(path.sep).join('/').replace(/[ #]/g, '\\$&').replace(/\$/g, '$$$$'));
+  return `${name}: ${needs.join(' ')}`.trimEnd();
+}
+
 async function run() {
   parseArgs();
 
   if (!input) {
     console.error('lessc: no input files');
     console.error('lessc: run `lessc --help` for usage.');
+    process.exit(1);
+  }
+
+  if (depends && !output) {
+    console.error('lessc: --depends needs the CSS output file, which the rule it writes is for');
     process.exit(1);
   }
 
@@ -451,6 +471,12 @@ async function run() {
       options.filename = input;
       options.paths = [path.dirname(input), ...options.paths];
       result = await less.renderFile(input, options);
+    }
+
+    if (depends) {
+      if (!silent) outputJessDiagnostics([], result.warnings || []);
+      console.log(makeRule(output, result.imports));
+      return;
     }
 
     relativizeSources(result, mapFilePath);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -416,6 +417,17 @@ try {
         'lessc preserves the canonical Jess diagnostic message');
     assert.doesNotMatch(dynamicCharsetStderr, /Interpolation in @charset is not supported\./,
         'lessc must not restore the old Less wrapper message rewrite');
+
+    await writeFile(path.join(tempDir, 'a dep.less'), '@import "dep2";\n');
+    await writeFile(path.join(tempDir, 'dep2.less'), '.d { e: f; }\n');
+    await writeFile(path.join(tempDir, 'main.less'), '@import "a dep";\n@import "stays.css";\n');
+    for (const flag of ['-M', '--depends']) {
+        const rule = await runLessc([flag, path.join(tempDir, 'main.less'), path.join(tempDir, 'main.css')]);
+        assert.equal(rule.code, 0, rule.stderr);
+        assert.match(rule.stdout, /^\S*main\.css: \S*a\\ dep\.less \S*dep2\.less\n$/, `${flag} prints a makefile rule`);
+        assert.equal(existsSync(path.join(tempDir, 'main.css')), false, `${flag} writes no CSS`);
+    }
+    assert.equal((await runLessc(['-M', path.join(tempDir, 'main.less')])).code, 1, '-M needs an output file');
 
     const silentFailure = await runLessc(['--silent', broken]);
     assert.equal(silentFailure.code, 1, '--silent should still fail malformed input');

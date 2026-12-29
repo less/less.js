@@ -80,6 +80,13 @@ import { set } from './theme.less';
 set({ brand: '#08f' });
 ```
 
+For another bundler, ask `less.render()` for that script. It is a JavaScript module
+that exports `set()`, and imports parts of `less`, so the bundler has to build it:
+
+```js
+const { css, js } = await less.render(source, { filename, js: true });
+```
+
 #### Development build
 
 For development, the package ships a browser build, `dist/less-browser-dev.js`
@@ -107,8 +114,11 @@ Not carried over from the Less 4 browser build:
 - `<style type="text/x-less">` and `<link rel="stylesheet" type="text/less">`
   are not recognized;
 - `less.modifyVars(vars)` replaces the vars of the previous call instead of
-  adding to them;
-- `@import` inside page sheets is not supported.
+  adding to them.
+
+`@import` and `@compose` fetch the file from the server, relative to the sheet
+they are written in. A web address, a JSON or JavaScript file and an npm package
+cannot be loaded there.
 
 ```html
 <link rel="stylesheet/less" href="styles.less">

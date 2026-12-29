@@ -1,34 +1,30 @@
 /**
- * Browser stub for `fs` / `node:fs` / `fs/promises`.
+ * Browser stub for `fs` / `node:fs` / `fs/promises`: a disk with no files.
  *
- * The single-file browser build never reads files: the entry calls
- * renderToResult with an inline `source` and no filePath, so config discovery
- * and the entry parse never touch fs. The ONLY way execution reaches here is an
- * `@import` (or a file-reading function like data-uri) in the Less source —
- * which is unsupported in the browser preview. Every method throws a clear
- * message so that surfaces as a normal render error rather than a bundling gap.
+ * An `@import` is fetched (lib/browser-dev.js) and never reads the disk. What
+ * else looks for a file (config discovery, `data-uri()`) finds none, and a read
+ * of a named file says why.
  */
+import { isBundled } from './module.js';
 
 function unsupported() {
   throw new Error(
-    'Less v5 browser preview: file access / @import is unsupported (single-file only). '
-    + 'Use the Node build (`less`) for imports and file-reading functions.'
+    'The browser build of Less cannot read files from disk. '
+    + 'Use the Node build (`less`) for functions that read files.'
   );
 }
 
-// Named exports used across the jess runtime (readFile, readFileSync, etc.).
-// A Proxy returns the same throwing function for any accessed property, so we
-// don't have to enumerate the fs surface.
-const handler = {
-  get() {
-    return unsupported;
-  }
-};
-
-const fs = new Proxy({}, handler);
-
-export default fs;
-export const readFile = unsupported;
+export const existsSync = () => false;
+export const statSync = (file) => isBundled(file) ? { isDirectory: () => false } : undefined;
+export const lstatSync = statSync;
+export const realpathSync = (file) => file;
+export const readFile = async () => unsupported();
 export const readFileSync = unsupported;
-export const existsSync = unsupported;
-export const promises = new Proxy({}, handler);
+
+// Any other `fs` member throws the same error, so the surface is not enumerated.
+const fs = new Proxy({ existsSync, statSync, lstatSync, realpathSync, readFile, readFileSync }, {
+  get: (known, name) => known[name] ?? unsupported
+});
+
+export const promises = fs;
+export default fs;

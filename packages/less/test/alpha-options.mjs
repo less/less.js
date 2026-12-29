@@ -53,9 +53,9 @@ async function testOptionValues() {
     write('src/inc/i.less', '.i { u: url(i.png); }');
     const source = '@import "inc/i.less";';
     const filename = path.resolve('src/a.less');
-    assert.match((await warningsOf(async () => {
+    assert.deepEqual(await warningsOf(async () => {
         assert.match(await css(source, { filename, relativeUrls: true }), /url\(inc\/i\.png\)/);
-    }))[0], /relativeUrls is deprecated; use rewriteUrls/);
+    }), [], '`less-loader` sets relativeUrls for every file, so it gives no warning');
     assert.match(await css(source, { filename, relativeUrls: true, rewriteUrls: 'off' }), /url\(i\.png\)/);
 
     for (const [option, code] of [
@@ -169,13 +169,13 @@ function testLesscFlags() {
         '--allow-remote-imports=a.com', '-rp=x', '--rootpath=x', '-ru=local', '--rewrite-urls=all', '--url-args=x',
         '--source-map', '--source-map-inline', '--source-map-include-source', '--source-map-rootpath=x',
         '--source-map-basepath=x', '--source-map-url=x', '-sm=on', '--strict-math=Yes', '-su=off', '--strict-units',
-        '--line-numbers=all', '--strict-imports'
+        '--line-numbers=all', '--strict-imports', '-M', '--depends'
     ];
     write('node_modules/less-plugin-test/index.js',
-        'module.exports = class { constructor(o) { this.o = o; } install(l, m, f) { const { o } = this; f.add("opt", () => o || "none"); } };');
+        'module.exports = class { setOptions(o) { this.o = o; } install(l, m, f) { const { o } = this; f.add("opt", () => o || "none"); } };');
     write('p.less', '.a { b: 1 + 1; c: opt(); }');
     for (const flag of accepted) {
-        const { status, stderr } = lessc([flag, 'p.less']);
+        const { status, stderr } = lessc([flag, 'p.less', ...(flag === '-M' || flag === '--depends' ? ['p.css'] : [])]);
         if (flag.startsWith('--allow-remote-imports')) {
             assert.doesNotMatch(stderr, /not supported/, flag);
         } else {
@@ -191,6 +191,8 @@ function testLesscFlags() {
     }
     assert.match(lessc(['--plugin=test=7', 'p.less']).stdout, /c: 7;/);
     assert.match(lessc(['--test', 'p.less']).stdout, /c: none;/);
+    write('node_modules/less-plugin-bare/index.js', 'module.exports = class { install() {} };');
+    assert.match(lessc(['--bare=x', 'p.less']).stderr, /the plugin bare does not take options/);
     assert.match(lessc(['--line-numbers=all', 'p.less']).stderr, /dump-line-numbers-option/);
     assert.equal(lessc(['--lint', 'p.less']).stdout, '');
     write('bad.less', '.a {');
@@ -256,12 +258,24 @@ required.render('.a{}').then(({ css }) => css.length);
     }
 }
 
+/** An error says each thing once, and a byte order mark is not part of the stylesheet. */
+async function testErrorMessages() {
+    const message = (source, install) => less.render(source, { plugins: [{ install }] }).then(() => '', (error) => error.message);
+    assert.equal(await message('.a { b: c; }', () => { throw new Error('inst'); }), 'inst');
+    assert.equal((await message('.a { b: c; }', (_less, manager) => manager.addPostProcessor({}))).split('addPostProcessor').length, 2);
+    const threw = await message('.a { b: boom(); }', (_less, _manager, functions) => functions.add('boom', () => { throw new Error('bad thing'); }));
+    assert.match(threw, /bad thing/);
+    assert.doesNotMatch(threw, /\n/, 'the stack stays on jessErrors');
+    assert.equal(await css('\uFEFF@a: 1px; .x { w: @a; }'), '.x { w: 1px; }');
+}
+
 try {
     await testOptionValues();
     await testRelativePaths();
     await testConfigPrecedence();
     await testImports();
     await testFileManagers();
+    await testErrorMessages();
     testLesscFlags();
     testLesscFiles();
     testTypes();

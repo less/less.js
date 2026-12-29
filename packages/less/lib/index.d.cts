@@ -51,6 +51,11 @@ export interface LessRenderOptions {
   sourceMapOutputFilename?: string;
   outputSourceFiles?: boolean;
   disableSourcemapAnnotation?: boolean;
+  /**
+   * Also return `result.js`, the script that sets the stylesheet's `@expose`d
+   * variables in the page. The default is `false`.
+   */
+  js?: boolean;
   /** `false` drops Less `@import` rules instead of processing them; a plain CSS import stays. */
   processImports?: boolean;
   /** Text written before the entry file. */
@@ -109,6 +114,11 @@ export interface LessRenderResult {
   css: string;
   /** The source map as JSON text, when `sourceMap` is set. */
   map?: string;
+  /**
+   * A JavaScript module that exports `set()` and `vars()`, when `js` is set and the
+   * stylesheet uses `@expose`. It has imports, so a bundler has to build it.
+   */
+  js?: string;
   /** Absolute paths of the files the render read: imports, modules, `@plugin` scripts, and files of `data-uri()` and `image-size()`. Not the entry file. */
   imports: string[];
   warnings?: LessDiagnostic[];

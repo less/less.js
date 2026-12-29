@@ -13,9 +13,8 @@ import { readFileSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { Compiler } from '@jesscss/compiler';
-// ponytail: a namespace, so this file still loads with a Jess that has no
-// `LessFileManager`. Make it a named import when the pinned Jess has it.
-import * as lessCompat from '@jesscss/plugin-less-compat';
+import lessPlugin from '@jesscss/plugin-less';
+import { LessFileManager as FileManager } from '@jesscss/plugin-less-compat';
 import { LessCompiler } from './less-compiler.js';
 import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
 import { version } from './version.js';
@@ -24,7 +23,6 @@ import { lesscHelper } from './lessc-helper.js';
 
 const compilerCache = new Map();
 const lessVersion = version.array;
-const FileManager = lessCompat.LessFileManager;
 
 function normalizeDiagnosticLines(lines, lineNumber, filePath) {
   if (Array.isArray(lines)) {
@@ -90,6 +88,39 @@ function getCompiler(configOptions) {
 }
 
 /**
+ * @param {import('./index.cjs').LessRenderOptions} options
+ * @param {(filePath?: string) => unknown} entry what to compile, given the absolute `filename`
+ * @returns {Promise<import('./index.cjs').LessRenderResult>}
+ */
+async function compile(options, entry) {
+  let result, filePath;
+  try {
+    const { configOptions, sourceOptions, ...mapped } = createLessOptions(options);
+    filePath = mapped.filePath;
+    result = await getCompiler(configOptions).renderToResult(
+      entry(filePath),
+      { ...configOptions, language: sourceOptions, suppressWarnings: true }
+    );
+  } catch (error) {
+    // An option or a `styles.config` was rejected before the plugins were
+    // installed. Install them: less-loader reads what its plugin set up, and
+    // fails with an error of its own without it.
+    lessPlugin({ plugins: options?.plugins ?? [] }).prewarm();
+    throw error;
+  }
+  if (result.errors?.length) {
+    throw createRenderErrorFromJessDiagnostic(result, filePath);
+  }
+  const output = mapRenderResult(result, options);
+  if (options?.js === true && result.runtime) {
+    // `less/runtime/…` is Jess's own packages, under a name the caller's project can import.
+    const { pageModule } = await import('@jesscss/compiler/page-module');
+    output.js = pageModule(result.runtime, { from: name => name.replace('@jesscss/', 'less/runtime/') });
+  }
+  return output;
+}
+
+/**
  * Render Less source to CSS.
  *
  * @param {string} input - Less source string
@@ -102,21 +133,9 @@ function render(input, options = {}, callback) {
     callback = options;
     options = {};
   }
-  const promise = (async () => {
-    const { configOptions, filePath, sourceOptions } = createLessOptions(options);
-    const compiler = getCompiler(configOptions);
-
-    const result = await compiler.renderToResult(
-      { source: input, filePath, language: 'less', extension: '.less' },
-      { ...configOptions, language: sourceOptions, suppressWarnings: true }
-    );
-
-    if (result.errors?.length) {
-      throw createRenderErrorFromJessDiagnostic(result, filePath);
-    }
-
-    return mapRenderResult(result, options);
-  })();
+  // A byte order mark is part of the file, not of the stylesheet.
+  const source = typeof input === 'string' ? input.replace(/^\uFEFF/, '') : input;
+  const promise = compile(options, filePath => ({ source, filePath, language: 'less', extension: '.less' }));
 
   if (callback) {
     promise.then(
@@ -137,14 +156,7 @@ function render(input, options = {}, callback) {
 async function renderFile(file, options = {}) {
   const filePath = path.resolve(file);
   await access(filePath); // a missing entry rejects with ENOENT, not as a missing import
-  const { configOptions, sourceOptions } = createLessOptions(options);
-  const compiler = getCompiler(configOptions);
-
-  const result = await compiler.renderToResult(filePath, { ...configOptions, language: sourceOptions, suppressWarnings: true });
-  if (result.errors?.length) {
-    throw createRenderErrorFromJessDiagnostic(result, filePath);
-  }
-  return mapRenderResult(result, options);
+  return compile({ ...options, filename: filePath }, () => filePath);
 }
 
 /**

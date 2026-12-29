@@ -8,7 +8,20 @@ what is intentionally not carried over from Less 4.
 
 #### Changes since alpha.22
 
-- Moves to a newer Jess alpha, with the fixes and features below.
+- Moves to Jess alpha.38, with the fixes and features below.
+- `@import` takes `layer()` and `supports()`, before a media query:
+  `@import "a" layer(base) supports(display: grid) screen;`.
+- `@compose` takes the options of `@import`, such as `@compose (reference) "a"`, and
+  writes a file's CSS once. The same file with other `with` values is written again.
+- Reaches every top-level member of a composed file, also as `@{lib.color}` in strings
+  and names.
+- Functions in a JavaScript module can return `dimension()`, `color()`, `list()` and the
+  other values of `@jesscss/core`. Sizes and colors from JSON files can be calculated with.
+- A missing `;` between a call and the next declaration is an error at that place.
+- In nested output, `:extend()` finds rules it missed: the Less port of Bootstrap 4 has
+  `.container-sm` to `.container-xl` in its `.navbar` rule.
+- Two themes that compose one file with different values each keep their own extends.
+- CSS imports are written before the rules, as CSS requires.
 - `@container style(--a: url(http://b))` keeps its URL.
 - `U+26` stays one value inside calls and parentheses.
 - `if(isdefined(@x), …)` and `if(isruleset(@x), …)` give the right answer.
@@ -29,28 +42,20 @@ what is intentionally not carried over from Less 4.
 - An error keeps its `line`, `column`, `filename` and `message` when a build tool
   compiles in a worker thread, so Vite 7 and 8 show where the error is.
 - Documents `@expose`: change variables while the page runs, with no compiler in the
-  browser. `vite-plugin-jess` and `rollup-plugin-jess` generate the script.
+  browser. `vite-plugin-jess` and `rollup-plugin-jess` generate the script, and
+  `less.render(source, { js: true })` returns it as `result.js` for other bundlers.
+- `urlArgs` is added to `@import "a.css"` as it is to `@import url(a.css)`.
 - Adds TypeScript types, for `import` and `require`.
 - A relative `filename` or `paths` entry is resolved from the working directory. An
   error's `filename` is now absolute.
 - An option passed to `less.render` or `lessc` wins over the same setting in a
   `styles.config`; the config's `compile` modes and URL options now apply.
-- `strictMath` and `relativeUrls` work again, with a deprecation warning. An invalid
+- `strictMath` (with a deprecation warning) and `relativeUrls` work again. An invalid
   `math` or `rewriteUrls` is an error. Adds `lint` and `allowRemoteImports`.
 - `lessc` takes `--lint`, `--plugin`, `--allow-remote-imports`, `--strict-math`,
   `--line-numbers`, `--strict-imports`, and the short forms `-m=`, `-ru=`, `-rp=` and
   `-sm=`. It writes any output file name, reads `NO_COLOR`, exits 1 with no input,
   and names source-map sources relative to the map.
-
-#### Known issues
-
-- In the default nested output, an `all` extend can miss some selectors in a
-  large stylesheet: the Less port of Bootstrap 4 misses `.container-sm` to
-  `.container-xl` in one `.navbar` rule. `collapseNesting` output has them.
-- A stylesheet that uses `@plugin` is an error in Vite and `less-loader`, and with
-  `less-plugin-npm-import`. Take `@plugin` out, and put the plugin it names in the
-  `plugins` option.
-- `lessc --depends` is rejected. `less.render()` lists the files in `result.imports`.
 
 
 ### v5.0.0-alpha.22 (2026-12-22)

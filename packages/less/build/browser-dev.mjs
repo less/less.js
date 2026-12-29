@@ -36,6 +36,7 @@ const result = await esbuild.build({
   sourcemap: process.argv.includes('--sourcemap'),
   legalComments: 'none',
   metafile: true,
+  inject: [join(stubs, 'buffer.js')],
   define: {
     __LESS_VERSION__: JSON.stringify(pkg.version),
     // A minimal process shim; the jess runtime reads process.env.* and cwd().

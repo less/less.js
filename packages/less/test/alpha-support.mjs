@@ -205,6 +205,19 @@ async function assertUnsupportedApiOptionsReject() {
         await assert.rejects(less.render('', { ...options, plugins: [{ install: () => { installs++; } }] }), new RegExp(Object.keys(options)[0]));
         assert.equal(installs, 1, `${Object.keys(options)[0]}: plugins are installed once`);
     }
+
+    // The same when it is the `styles.config` beside the entry that is wrong.
+    const dir = await mkdtemp(path.join(tmpdir(), 'less-bad-config-'));
+    try {
+        await writeFile(path.join(dir, 'styles.config.cjs'), 'module.exports = {{');
+        let installs = 0;
+        await assert.rejects(less.render('', { filename: path.join(dir, 'a.less'), plugins: [{ install: () => { installs++; } }] }));
+        assert.equal(installs, 1, 'a broken styles.config: plugins are installed once');
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+
+    assert.equal((await less.render('.x { a: b; }', { plugins: null })).css, '.x {\n  a: b;\n}\n');
 }
 
 async function assertOutputApiOptionsSupported() {
@@ -376,7 +389,21 @@ async function assertUrlAndUnicodeRangeValuesKept() {
     assert.ok(css.includes('c: fn(U+26, U+0-7F) (U+26);'), css);
 }
 
+async function assertCssFilesCompose() {
+  const directory = await mkdtemp(path.join(tmpdir(), 'less-compose-css-'));
+  try {
+    const filename = path.join(directory, 'main.less');
+    await writeFile(path.join(directory, 'reset.css'), '.reset { margin: 0; }\n');
+    await writeFile(path.join(directory, 'broken.css'), '.a { color: red;\n');
+    assert.equal((await less.render('@compose "./reset.css";\n.b { a: 1; }', { filename })).css, '.reset {\n  margin: 0;\n}\n.b {\n  a: 1;\n}\n');
+    await assert.rejects(less.render('@compose "./broken.css";', { filename }), { filename: path.join(directory, 'broken.css') });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 await assertSupportedCompileSurface();
+await assertCssFilesCompose();
 await assertUnsupportedSyntaxHasPreciseDiagnostic();
 await assertBareStructuralAtRuleVariablesReject();
 await assertUnsupportedApiOptionsReject();

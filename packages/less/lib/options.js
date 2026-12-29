@@ -167,22 +167,6 @@ function resolveSourceMap(opts) {
  */
 export function createLessOptions(options) {
   const opts = options || {};
-  const plugin = lessPlugin({ plugins: opts.plugins });
-  try {
-    return mapLessOptions(opts, plugin);
-  } catch (error) {
-    // A render installs its plugins also when an option is rejected: less-loader
-    // reads what its plugin set up, and fails with an error of its own without it.
-    plugin.prewarm();
-    throw error;
-  }
-}
-
-/**
- * @param {import('./index.cjs').LessRenderOptions} opts
- * @param {import('@jesscss/plugin-less').LessPlugin} plugin the Less plugin, with the caller's `plugins`
- */
-function mapLessOptions(opts, plugin) {
   validateAlphaOptions(opts);
   // Absolute, so imports, error filenames and source maps all name one file.
   const filePath = opts.filename ? path.resolve(opts.filename) : undefined;
@@ -201,7 +185,8 @@ function mapLessOptions(opts, plugin) {
     math: resolveAlias(opts, 'strictMath', 'math', 'parens', 'parens-division'),
     unitMode: resolveAlias(opts, 'strictUnits', 'unitMode', 'strict', 'preserve',
       " (Less 4 unit folding is unitMode: 'loose')"),
-    rewriteUrls: resolveAlias(opts, 'relativeUrls', 'rewriteUrls', 'all', 'off'),
+    // No warning: `less-loader` sets `relativeUrls: true` itself, for every file.
+    rewriteUrls: opts.rewriteUrls ?? (opts.relativeUrls ? 'all' : undefined),
   };
   for (const key of [
     'moduleMode', 'rootpath', 'urlArgs', 'processImports', 'allowLeakyScope',
@@ -214,7 +199,7 @@ function mapLessOptions(opts, plugin) {
   }
   lessPlugin(language);
 
-  const plugins = [plugin];
+  const plugins = [lessPlugin({ plugins: opts.plugins ?? [] })];
   if (opts.allowRemoteImports !== undefined) {
     plugins.push(createRemoteImportPlugin(opts.allowRemoteImports));
   }
@@ -365,6 +350,9 @@ export function renderErrorMessage(diagnostic) {
   const { message = 'Less render failed', reason, note } = diagnostic ?? {};
   // `Import "a" could not be loaded: <why>` already says why.
   const why = message.split(': ').slice(1).join(': ');
-  const text = reason && !(why && reason.includes(why)) ? `${message.replace(/\.$/, '')}: ${reason}` : message;
-  return note ? `${text.replace(/\.$/, '')}. ${note}` : text;
+  let text = reason && !(why && reason.includes(why)) ? `${message.replace(/\.$/, '')}: ${reason}` : message;
+  // `Plugin "a" uses b(), which is not supported`, with a reason that says it again and more.
+  if (reason?.startsWith(message.split(',')[0])) text = reason;
+  // The stack of a plugin's function stays on `jessErrors`.
+  return note && !note.includes('\n    at ') ? `${text.replace(/\.$/, '')}. ${note}` : text;
 }

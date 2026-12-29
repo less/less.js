@@ -44,3 +44,12 @@
 #ccff00 {
   color: hsl(72deg, 100%, 50%);
 }
+
+#interpolated-colors {
+  @tone: hsl(56, 8%, 14%);
+  @border: 1px solid hsla(0, 8%, 1%, (1 / 3));
+  color: @tone;
+  background: ~"@{tone}";
+  content: "${color}";
+  border: ~"@{border}";
+}

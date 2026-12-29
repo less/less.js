@@ -37,3 +37,9 @@
 #ccff00 {
   color: hsl(72, 100%, 50%);
 }
+#interpolated-colors {
+  color: hsl(56, 8%, 14%);
+  background: hsl(56, 8%, 14%);
+  content: "hsl(56, 8%, 14%)";
+  border: 1px solid hsla(0, 8%, 1%, 0.33333333);
+}

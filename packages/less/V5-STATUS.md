@@ -22,7 +22,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
 | Variables, mixins (guards, named args), operations, functions | ✅ | ✅ | The Less builtin function library is ported. |
-| `:extend` | ✅ | ✅ | |
+| `:extend` | ✅ | ✅ | Not yet for a rule that a mixin call or loop writes in a file imported with `(reference)`. |
 | Nested-rule output | ➖ | ✅ | Less 4 always flattened; Less 5 **preserves** authored nesting by default. |
 | `collapseNesting` (flatten instead) | ➖ | ✅ | `false` (default) / `'native'` (specificity-faithful) / `'compact'`. |
 | `@media` query merging | ✅ | ❌ | Less 5 emits nested `@media` instead of rewriting to `@media (a) and (b)`. Browsers have nested `@media` far longer than native *selector* nesting, so nested output is safe — and merging can blow up combinatorially (each nested query multiplies out). |

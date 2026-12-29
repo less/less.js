@@ -1,6 +1,6 @@
 ## Change Log
 
-### v5.0.0-beta.1 (2026-12-23)
+### v5.0.0-beta.1 (2026-12-29)
 
 The first Less 5 beta. Install it with `npm install less@beta`. The
 [Less 5 feature status](packages/less/V5-STATUS.md) lists what is supported and
@@ -8,7 +8,7 @@ what is intentionally not carried over from Less 4.
 
 #### Changes since alpha.22
 
-- Moves to Jess alpha.38, with the fixes and features below.
+- Moves to Jess alpha.39, with the fixes and features below.
 - `@import` takes `layer()` and `supports()`, before a media query:
   `@import "a" layer(base) supports(display: grid) screen;`.
 - `@compose` takes the options of `@import`, such as `@compose (reference) "a"`, and
@@ -31,6 +31,8 @@ what is intentionally not carried over from Less 4.
   `@use "#less"`, as `@less.if(…)`.
 - Error messages say what is wrong, not only the kind of error: ``Name not found:
   "@brand" is undefined in this scope.`` The error's `fix` says what to do.
+- A syntax error is reported where the parser stopped, such as the declaration with no
+  `:`, and no longer at the rule around it.
 - Adds `moduleMode` (`lessc --module-mode`): `modern` makes every file import the
   Less functions it uses.
 - Plugins that load imports work, in `less.render({ plugins })` and `lessc --plugin`:
@@ -57,6 +59,12 @@ what is intentionally not carried over from Less 4.
   `--line-numbers`, `--strict-imports`, and the short forms `-m=`, `-ru=`, `-rp=` and
   `-sm=`. It writes any output file name, reads `NO_COLOR`, exits 1 with no input,
   and names source-map sources relative to the map.
+
+#### Known issue
+
+- `:extend()` of a rule that a mixin call or loop writes, in a file imported with
+  `(reference)`, does nothing and gives no message. Bootstrap 3's `.col-md-6` is one.
+  Rules written directly in the file can be extended.
 
 
 ### v5.0.0-alpha.22 (2026-12-22)

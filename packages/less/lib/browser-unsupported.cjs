@@ -44,6 +44,7 @@ exports.render = unsupported;
 exports.renderFile = unsupported;
 exports.modifyVars = unsupported;
 exports.Compiler = unsupported;
+exports.FileManager = unsupported;
 exports.logger = throwingObject();
 exports.lesscHelper = throwingObject();
 // ponytail: the Node entry's version is [major, minor, patch] of package.json,

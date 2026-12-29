@@ -26,31 +26,40 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Nested-rule output | ➖ | ✅ | Less 4 always flattened; Less 5 **preserves** authored nesting by default. |
 | `collapseNesting` (flatten instead) | ➖ | ✅ | `false` (default) / `'native'` (specificity-faithful) / `'compact'`. |
 | `@media` query merging | ✅ | ❌ | Less 5 emits nested `@media` instead of rewriting to `@media (a) and (b)`. Browsers have nested `@media` far longer than native *selector* nesting, so nested output is safe — and merging can blow up combinatorially (each nested query multiplies out). |
-| Inline JavaScript (backticks) | ✅ | ❌ | Removed. Script modules are the planned replacement for computed values; they are tracked separately from stylesheet composition below. |
+| Inline JavaScript (backticks) | ✅ | ❌ | Removed. Use `@use` with a JavaScript module. |
 | IE `progid:` / `filter` hacks | ✅ | ❌ | Removed. |
 
 ## Options (`less.render` API)
 
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
-| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens`. |
+| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). Any other value is an error, as for the other mode options and `rewriteUrls`. |
+| `moduleMode` | ➖ | ✅ | `auto` (default) / `modern`. `modern` puts every file in modern mode, where Less functions are imported with `@use`. |
 | `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` / `preserve` (default) / `strict`. |
+| `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Old names: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. The first two warn; `relativeUrls` does not, because `less-loader` sets it. An explicit `math`, `unitMode` or `rewriteUrls` wins. |
+| `dumpLineNumbers` / `strictImports` / `ieCompat` / `insecure` | ✅ | ✅ | Accepted with a deprecation warning, and no effect. |
+| `paths` | ✅ | ✅ | A relative path, like a relative `filename`, is resolved from the working directory; a path is then also looked for beside the importing file. |
+| `lint` | ✅ | ✅ | Reports errors and warnings only; `result.css` is empty. |
+| `allowRemoteImports` | ➖ | ✅ | The hosts `https` imports may be downloaded from. Needs `@jesscss/plugin-remote-import` installed next to `less`. |
+| Options in a `styles.config` file | ➖ | ✅ | An option passed to `less.render` or `lessc` wins over the same setting in the file, including its `compile` modes. |
+| `result.imports` | ✅ | ✅ | Absolute paths of the files the render read: imports, modules, `@plugin` scripts, and files of `data-uri()` and `image-size()`. Not the entry file. |
+| TypeScript types | ➖ | ✅ | Included, for `import` and `require`. |
 | `compress` | ✅ | ✅ | Minified, but not byte-identical to Less 4 `-x` (nesting preserved by default). |
-| Source maps (`sourceMap`) | ✅ | ✅ | Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |
+| Source maps (`sourceMap`) | ✅ | ✅ | `lessc` writes `sources` relative to the map. Returns `result.map`; annotation, inline data URI, `outputSourceFiles`, and the `rootpath`/`basepath`/`url` path variants all supported. |
 | URL rewriting (`rewriteUrls` / `rootpath` / `urlArgs`) | ✅ | ✅ | Rewrites `url(...)` references. |
 | `globalVars` / `modifyVars` / `banner` | ✅ | ✅ | `globalVars` and `banner` go before the entry file, `modifyVars` after it. Error positions count from the file as written; an error inside the added text says so. `lessc` takes them as `--global-var=NAME=VALUE` / `--modify-var=NAME=VALUE`. Supported in Node with no warning. In the browser only the development build has `globalVars` / `modifyVars`, and using them warns (see *Browser build*). |
 | `processImports` | ✅ | ✅ | `false` drops Less `@import` rules instead of processing them; a plain CSS import (`.css`) stays as written. |
-| `javascriptEnabled` | ✅ | ❌ | JavaScript evaluation is not supported. |
+| `javascriptEnabled` | ✅ | ❌ | Inline JavaScript was removed. Load a JavaScript module with `@use`, and remove the option. |
 
 ## Plugins (`@plugin`)
 
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
-| Function plugins (`functions.add`) | ✅ | ✅ | Via the opt-in `@jesscss/plugin-less-compat` layer — the common `@plugin` shape. |
+| Function plugins (`functions.add`) | ✅ | ✅ | In the `plugins` option, `lessc --plugin`, or `@plugin` (needs `@jesscss/plugin-js` and Deno). |
 | npm-package imports | ✅ | ✅ | Native via `@jesscss/plugin-node-modules` (the `less-plugin-npm-import` case). |
 | Visitor / tree-visitor ABI, full `less.tree` | ✅ | ❌ | Intentional — the Less 4 tree is not the Less 5 AST; a translation layer isn't worth it. |
 | Pre-/post-processor hooks | ✅ | ❌ | Run PostCSS after Less; minification is native via `compress`. |
-| File-manager hooks | ✅ | ❌ | The common case (npm import) is covered natively. |
+| File-manager plugins (`pluginManager.addFileManager`) | ✅ | ✅ | In the `plugins` option or `lessc --plugin`; `less.FileManager` is the class they extend. Vite, `less-loader`, `less-plugin-npm-import` and `less-plugin-glob` load imports this way. |
 | `@plugin (options)` + `registerPlugin` lifecycle | ✅ | ❌ | Deprecated Less 4 lifecycle; not built. |
 
 ## Imports, CLI & tooling
@@ -58,12 +67,14 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
 | Sibling / relative `@import` | ✅ | ✅ | |
-| Remote (`http(s)`) imports | ✅ | ⏳ | Gated behind an explicit network policy; not on by default. |
+| Remote (`http(s)`) imports | ✅ | ✅ | Off by default; `https` only, from the hosts in `allowRemoteImports`. |
 | `@compose` stylesheet modules | ➖ | ✅ | Isolated, non-transitive modules with inferred or explicit namespaces, `as *`, and per-edge `with` or shared `set` configuration. See the [canonical Modules and Imports source](https://github.com/jesscss/jess/blob/dev/packages/docs/docs-content/docs/shared/02-Language/14-modules-and-imports.mdx). |
-| `@use` / `@from` script and data modules | ➖ | ⏳ | Reserved for JavaScript, TypeScript, JSON, and built-in modules; Less 5 does not recognize or execute them as modules yet. See the [canonical Modules and Imports source](https://github.com/jesscss/jess/blob/dev/packages/docs/docs-content/docs/shared/02-Language/14-modules-and-imports.mdx). |
-| Browser build (`window.less`) | ✅ | ✅ | **Development only**, a subset of the Less 4 browser API. `dist/less-browser-dev.js` (the unpkg / jsDelivr default) compiles the page's `<link rel="stylesheet/less">` / `<style type="text/less">` sheets (keeping `media`; a linked sheet's relative `url()`s resolve against the sheet unless `rootpath` is set in `window.less`, which then applies to every sheet, and `rewriteUrls: 'local'` rebases only `./` and `../` paths), reads options from `window.less = { … }`, and has `less.render()`, `less.refresh()` and `less.modifyVars()`. The `modifyVars` / `globalVars` options and `less.modifyVars()` warn once per page that they work only in this development build. Not carried over: `text/x-less`, `rel="stylesheet" type="text/less"`, `modifyVars()` adding to earlier calls (it replaces them), and `@import` inside page sheets. Production compiles ahead of time and uses `@expose` for values that change at runtime. Any other browser resolution of `less` (a bundler or a DOM test environment) throws on call. |
+| `@use` functions and data | ➖ | ✅ | `@use "#less";` imports Less's functions as `@less.name()`, and a JSON file becomes a map. JavaScript modules need `@jesscss/plugin-js` and Deno. A file with `@use`, `@compose` or `@expose` is in modern mode, where Less functions must be imported. Less has no `as` for `@use` and no `@from`. |
+| Changing variables in the browser (`@expose`) | ➖ | ✅ | The page gets plain CSS and a small generated `set()`, with no parser or compiler. `vite-plugin-jess` and `rollup-plugin-jess` add it. For another bundler, `less.render(source, { js: true })` returns it as `js`. `lessc` does not write it. |
+| Development browser build (`window.less`) | ✅ | ✅ | **Development only**, a subset of the Less 4 browser API. `dist/less-browser-dev.js` (the unpkg / jsDelivr default) compiles the page's `<link rel="stylesheet/less">` / `<style type="text/less">` sheets (keeping `media`; a linked sheet's relative `url()`s resolve against the sheet unless `rootpath` is set in `window.less`, which then applies to every sheet, and `rewriteUrls: 'local'` rebases only `./` and `../` paths), reads options from `window.less = { … }`, and has `less.render()`, `less.refresh()` and `less.modifyVars()`. The `modifyVars` / `globalVars` options and `less.modifyVars()` warn once per page that they work only in this development build. Not carried over: `text/x-less`, `rel="stylesheet" type="text/less"`, and `modifyVars()` adding to earlier calls (it replaces them). `@import` and `@compose` fetch files from the page's server; a web address, a JSON or JavaScript file and an npm package cannot be loaded. Production compiles ahead of time and uses `@expose` for values that change at runtime. Any other browser resolution of `less` (a bundler or a DOM test environment) throws on call. |
 | `lessc` CLI (compile) | ✅ | ✅ | Compiles files. |
-| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--global-var` / `--modify-var` are all wired. |
+| `lessc` CLI **flags** for the newer options | ✅ | ✅ | `--compress`/`-x`, `--source-map[=file]` (+ `--source-map-inline` / `-include-source` / `-rootpath` / `-basepath` / `-url`), `--rewrite-urls` / `--rootpath` / `--url-args`, `--math`, `--unit-mode`, `--module-mode`, `--global-var` / `--modify-var`, `--lint`, `--plugin=NAME[=OPTIONS]` (plugins that add functions or file managers) and `--allow-remote-imports` are all wired, with the short forms `-m=`, `-ru=`, `-rp=`, `-sm=`, `-su=`, `-l`. `lessc --help` lists every flag. |
+| `lessc -M` / `--depends` | ✅ | ✅ | Prints a makefile rule for the CSS file, listing the imported files. |
 | Diagnostics (`file:line:column` + excerpt) | ➖ | ✅ | Precise diagnostics, not raw parser offsets. |
 
 ---

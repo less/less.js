@@ -17,13 +17,14 @@ const testDataRoot = path.resolve(packageRoot(), '..', 'test-data', 'tests-unit'
 const REJECTED_OPTIONS = ['javascriptEnabled'];
 const SUPPORTED_OPTIONS = [
     'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math',
-    'globalVars', 'modifyVars', 'processImports'
+    'globalVars', 'modifyVars', 'processImports', 'moduleMode', 'paths', 'lint', 'allowRemoteImports',
+    'strictMath', 'strictUnits', 'relativeUrls', 'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure'
 ];
 
 const unsupportedForAlpha1 = [
     {
         area: 'Legacy plugin host APIs',
-        detail: 'Less @plugin, render-option function plugins, file-manager plugins, and pre/post-processors are wired for future compatibility but are not alpha.1-supported execution paths.'
+        detail: 'Plugins that add functions or file managers are supported. Visitors and pre/post-processors are refused.'
     },
     {
         area: 'Remote (network) imports',
@@ -117,7 +118,7 @@ async function assertUnsupportedSyntaxHasPreciseDiagnostic() {
             }),
             error => {
                 assert.equal(error.type, 'parse');
-                assert.equal(error.filename, 'alpha-unsupported.less');
+                assert.equal(error.filename, path.resolve('alpha-unsupported.less'));
                 assert.equal(error.line, 2);
                 assert.equal(error.column, 1);
                 assert.deepEqual(error.extract, [
@@ -126,8 +127,8 @@ async function assertUnsupportedSyntaxHasPreciseDiagnostic() {
                     ''
                 ]);
                 assert.equal(error.jessErrors?.[0]?.code, 'parse/dynamic-charset');
-                assert.equal(error.jessErrors?.[0]?.message, error.message);
-                assert.equal(String(error), 'Error: Interpolation is not valid in @charset.');
+                assert.equal(error.jessErrors?.[0]?.message, 'Interpolation is not valid in @charset.');
+                assert.match(String(error), /^Error: Interpolation is not valid in @charset/);
                 assert.doesNotMatch(String(error), /offset/i);
                 return true;
             }
@@ -146,7 +147,7 @@ async function assertBareStructuralAtRuleVariablesReject() {
         }),
         error => {
             assert.equal(error.type, 'parse');
-            assert.equal(error.filename, 'bare-at-rule-var.less');
+            assert.equal(error.filename, path.resolve('bare-at-rule-var.less'));
             assert.equal(error.line, 2);
             assert.equal(error.column, 12);
             assert.deepEqual(error.extract, [
@@ -197,6 +198,26 @@ async function assertUnsupportedApiOptionsReject() {
             `${option} must reject instead of silently no-oping`
         );
     }
+
+    // less-loader reads what its plugin set up also when the render is rejected.
+    for (const options of [{ javascriptEnabled: true }, { math: 'none' }, { rewriteUrls: 'none' }, { banner: 1 }, { modifyVars: { a: null } }]) {
+        let installs = 0;
+        await assert.rejects(less.render('', { ...options, plugins: [{ install: () => { installs++; } }] }), new RegExp(Object.keys(options)[0]));
+        assert.equal(installs, 1, `${Object.keys(options)[0]}: plugins are installed once`);
+    }
+
+    // The same when it is the `styles.config` beside the entry that is wrong.
+    const dir = await mkdtemp(path.join(tmpdir(), 'less-bad-config-'));
+    try {
+        await writeFile(path.join(dir, 'styles.config.cjs'), 'module.exports = {{');
+        let installs = 0;
+        await assert.rejects(less.render('', { filename: path.join(dir, 'a.less'), plugins: [{ install: () => { installs++; } }] }));
+        assert.equal(installs, 1, 'a broken styles.config: plugins are installed once');
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+
+    assert.equal((await less.render('.x { a: b; }', { plugins: null })).css, '.x {\n  a: b;\n}\n');
 }
 
 async function assertOutputApiOptionsSupported() {
@@ -246,7 +267,7 @@ async function assertInjectedVariablesSupported() {
             modifyVars: { c: '3' }
         }),
         error => {
-            assert.equal(error.filename, 'injected.less');
+            assert.equal(error.filename, path.resolve('injected.less'));
             assert.equal(error.line, 3);
             assert.equal(error.column, 10);
             assert.equal(error.jessErrors?.[0]?.note, undefined);
@@ -293,6 +314,14 @@ async function assertProcessImportsSupported() {
     assert.match(unprocessed, /@import url\("https:\/\/example\.com\/a\.css"\)/, 'a CSS import stays');
 }
 
+async function assertModuleModeSupported() {
+    const source = '.x { width: min(2px, 1px); }\n';
+    assert.match((await less.render(source, {})).css, /width: 1px/, 'Less functions are available by default');
+    assert.match((await less.render(source, { moduleMode: 'auto' })).css, /width: 1px/, 'auto is the default');
+    assert.match((await less.render(source, { moduleMode: 'modern' })).css, /width: min\(2px, 1px\)/, 'modern leaves min() to CSS');
+    await assert.rejects(less.render(source, { moduleMode: 'nope' }), /moduleMode/, 'an unknown mode must reject');
+}
+
 async function assertUnitModeSupported() {
     const source = '.x { width: 1px + 3em; }\n';
     // `unitMode` is the option; `strictUnits` is its deprecated boolean alias.
@@ -330,7 +359,51 @@ async function assertUnitModeSupported() {
     );
 }
 
+async function assertErrorNamesTheVariable() {
+  await assert.rejects(less.render('.a { w: @nope; }', { filename: '/x/t.less' }), (error) => {
+    assert.equal(error.message, 'Name not found: "@nope" is undefined in this scope.');
+    assert.match(error.fix, /Define "@nope"/);
+    return true;
+  });
+}
+
+// A build tool that compiles in a worker gets a structured clone of the error.
+async function assertErrorKeepsItsPositionAcrossThreads() {
+  const filename = path.resolve('t.less');
+  await assert.rejects(less.render('.a {\n  w: @nope; }', { filename }), (error) => {
+    assert.ok(error instanceof Error);
+    const { message, line, column, filename: file, stack } = structuredClone(error);
+    assert.deepEqual({ message, line, column, file }, {
+      message: 'Name not found: "@nope" is undefined in this scope.', line: 2, column: 6, file: filename
+    });
+    assert.equal(stack, error.stack);
+    return true;
+  });
+}
+
+async function assertUrlAndUnicodeRangeValuesKept() {
+    const { css } = await less.render(`@container style(--a: url(http://b)) { .a { color: red; } }
+.b { c: fn(U+26, U+0-7F) (U+26); }
+`);
+    assert.ok(css.includes('@container style(--a: url(http://b))'), css);
+    assert.ok(css.includes('c: fn(U+26, U+0-7F) (U+26);'), css);
+}
+
+async function assertCssFilesCompose() {
+  const directory = await mkdtemp(path.join(tmpdir(), 'less-compose-css-'));
+  try {
+    const filename = path.join(directory, 'main.less');
+    await writeFile(path.join(directory, 'reset.css'), '.reset { margin: 0; }\n');
+    await writeFile(path.join(directory, 'broken.css'), '.a { color: red;\n');
+    assert.equal((await less.render('@compose "./reset.css";\n.b { a: 1; }', { filename })).css, '.reset {\n  margin: 0;\n}\n.b {\n  a: 1;\n}\n');
+    await assert.rejects(less.render('@compose "./broken.css";', { filename }), { filename: path.join(directory, 'broken.css') });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 await assertSupportedCompileSurface();
+await assertCssFilesCompose();
 await assertUnsupportedSyntaxHasPreciseDiagnostic();
 await assertBareStructuralAtRuleVariablesReject();
 await assertUnsupportedApiOptionsReject();
@@ -339,6 +412,10 @@ await assertInjectedVariablesSupported();
 await assertProcessImportsSupported();
 await assertStatusDocInSync();
 await assertUnitModeSupported();
+await assertModuleModeSupported();
+await assertErrorNamesTheVariable();
+await assertErrorKeepsItsPositionAcrossThreads();
+await assertUrlAndUnicodeRangeValuesKept();
 await assertFixtureRendersByteIdentical('at-rule-variable-interpolation/at-rule-variable-interpolation');
 await assertFixtureRendersByteIdentical('color-functions/modern');
 await assertFixtureRendersByteIdentical('math-css-vars/math-css-vars');

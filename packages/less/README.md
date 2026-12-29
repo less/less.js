@@ -16,9 +16,10 @@
 > It covers Node.js `less.render()`, `less.renderFile()`, and `lessc`, plus
 > variables, arithmetic, mixins, imports, and nested-rule output. Source maps,
 > URL rewriting, and `compress` now work through the `less.render()` API; the
-> legacy `@plugin` hook ABI is intentionally not carried over (function plugins
-> are supported). See the **[Less 5 feature status](V5-STATUS.md)** for the full
-> list of what is implemented, in progress, and intentionally not.
+> legacy plugin hooks are intentionally not carried over, apart from plugins that
+> add functions or load imports. See the
+> **[Less 5 feature status](V5-STATUS.md)** for the full list of what is
+> implemented, in progress, and intentionally not.
 
 Less extends CSS with variables, mixins, functions, nesting, and more — then compiles to standard CSS. Write cleaner stylesheets with less code.
 
@@ -37,6 +38,19 @@ Less extends CSS with variables, mixins, functions, nesting, and more — then c
 
 ```sh
 npm install less@beta
+```
+
+Vite and `less-loader` do not list Less 5 in their peer dependencies yet, so npm
+stops with `ERESOLVE` when it installs them together. Tell npm to use your version
+in `package.json`:
+
+```json
+{
+  "overrides": {
+    "vite": { "less": "$less" },
+    "less-loader": { "less": "$less" }
+  }
+}
 ```
 
 ## Usage
@@ -58,10 +72,35 @@ console.log(output.css);
 npx lessc styles.less styles.css
 ```
 
-### Browser (development only)
+### Browser
 
-Less 5 does not compile in the browser in production. Compile ahead of time
-with Node (`less` / `lessc`); for values that change at runtime, use `@expose`.
+Less 5 compiles at build time. Nothing is parsed or compiled in the browser in
+production.
+
+To change a variable while the page runs, name it in `@expose`. It becomes a CSS
+custom property, and `vite-plugin-jess` or `rollup-plugin-jess` gives you a small
+`set()` function for it (about 0.4 KB when CSS can do the calculations):
+
+```less
+@use "#less";
+@expose brand;
+@brand: #c00;
+.button { color: @brand; border-color: @less.darken(@brand, 10%); }
+```
+
+```js
+import { set } from './theme.less';
+set({ brand: '#08f' });
+```
+
+For another bundler, ask `less.render()` for that script. It is a JavaScript module
+that exports `set()`, and imports parts of `less`, so the bundler has to build it:
+
+```js
+const { css, js } = await less.render(source, { filename, js: true });
+```
+
+#### Development build
 
 For development, the package ships a browser build, `dist/less-browser-dev.js`
 (also what the unpkg / jsDelivr URL for `less` serves). It defines `window.less`
@@ -88,8 +127,11 @@ Not carried over from the Less 4 browser build:
 - `<style type="text/x-less">` and `<link rel="stylesheet" type="text/less">`
   are not recognized;
 - `less.modifyVars(vars)` replaces the vars of the previous call instead of
-  adding to them;
-- `@import` inside page sheets is not supported.
+  adding to them.
+
+`@import` and `@compose` fetch the file from the server, relative to the sheet
+they are written in. A web address, a JSON or JavaScript file and an npm package
+cannot be loaded there.
 
 ```html
 <link rel="stylesheet/less" href="styles.less">

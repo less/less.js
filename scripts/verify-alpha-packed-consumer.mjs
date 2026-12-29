@@ -31,6 +31,9 @@ const keep = process.argv.includes('--keep');
 const lessJessDependencies = [
   '@jesscss/compiler',
   '@jesscss/core',
+  '@jesscss/css-parser',
+  '@jesscss/fns',
+  '@jesscss/patch-css',
   '@jesscss/plugin-less',
   '@jesscss/plugin-less-compat',
   '@jesscss/plugin-node-modules'

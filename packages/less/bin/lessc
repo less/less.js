@@ -6,28 +6,35 @@
 
 import path from 'path';
 import fs from 'fs';
+import { createRequire } from 'module';
+import { pathToFileURL } from 'url';
 import less from '../lib/index.js';
 import { version as versionInfo } from '../lib/version.js';
 import { outputDiagnostics } from '@jesscss/compiler/diagnostics';
 
-const args = process.argv.slice(1);
+const args = process.argv.slice(2);
 let options = { paths: [], filename: '' };
+if (process.env.NO_COLOR) {
+  options.color = false; // https://no-color.org
+}
 let input = null;
 let output = null;
 let silent = false;
 let quiet = false;
 let verbose = false;
+let depends = false;
 let sourceMapEnabled = false;
 let sourceMapExplicitFile = null;
 const sourceMapOptions = {};
+const plugins = [];
 
 const unsupportedOptions = new Map([
-  ['--plugin', 'legacy lessc plugin flags are not supported'],
-  ['--depends', 'dependency-only output is not supported'],
-  ['--lint', 'lint-only mode is not supported'],
-  ['--clean-css', 'clean-css compression is not supported'],
-  ['--js', 'JavaScript evaluation is not supported'],
-  ['--no-js', 'JavaScript evaluation flags are not supported'],
+  ['--clean-css', 'use --compress'],
+  ['--js', 'inline JavaScript was removed; load a JavaScript module with @use'],
+  ['--no-js', 'inline JavaScript was removed'],
+  ['--relative-urls', 'use --rewrite-urls=all'],
+  ['--ie-compat', 'it has no effect in Less 5'],
+  ['--insecure', 'remote imports always verify the certificate'],
 ]);
 
 function stripTerminalFormatting(value) {
@@ -100,6 +107,53 @@ function failUnsupportedOption(arg, reason) {
   process.exit(1);
 }
 
+// A Less 4 boolean flag value, in any case; a bare flag is on.
+function parseOnOff(arg, value) {
+  if (value === undefined || /^(?:on|t|true|y|yes)$/i.test(value)) {
+    return true;
+  }
+  if (/^(?:off|f|false|n|no)$/i.test(value)) {
+    return false;
+  }
+  failUnsupportedOption(arg, 'use on or off');
+}
+
+// `--plugin=NAME[=OPTIONS]` or `--NAME[=OPTIONS]`: the `less-plugin-NAME` or
+// `NAME` module, looked up from the working directory, then from Less.
+async function loadPlugin({ arg, name, value }) {
+  const require = createRequire(import.meta.url);
+  let file;
+  for (const id of [`less-plugin-${name}`, name]) {
+    try {
+      file = require.resolve(id, { paths: [process.cwd(), import.meta.dirname] });
+      break;
+    } catch {
+      // try the next name
+    }
+  }
+  if (!file) {
+    failUnsupportedOption(arg, arg.startsWith('--plugin=')
+      ? `could not find the plugin less-plugin-${name} or ${name}`
+      : `it is not an option, and there is no plugin less-plugin-${name} or ${name}`);
+  }
+  const module = await import(pathToFileURL(file).href);
+  let plugin = module.default ?? module;
+  if (typeof plugin === 'function') {
+    plugin = new plugin();
+  }
+  if (typeof plugin?.install !== 'function') {
+    failUnsupportedOption(arg, `${file} is not a Less plugin`);
+  }
+  if (value !== undefined) {
+    if (typeof plugin.setOptions !== 'function') {
+      failUnsupportedOption(arg, `the plugin ${name} does not take options`);
+    }
+    // The plugin parses the text itself.
+    plugin.setOptions(value);
+  }
+  return plugin;
+}
+
 function printUsage() {
   less.lesscHelper.printUsage();
   process.exit(0);
@@ -136,19 +190,26 @@ function parseArgs() {
       options.compress = true;
       continue;
     }
-    const mathMatch = arg.match(/^--math=(.+)$/);
+    if (arg === '--lint' || arg === '-l') {
+      options.lint = true;
+      continue;
+    }
+    if (arg === '--depends' || arg === '-M') {
+      depends = true;
+      continue;
+    }
+    const mathMatch = arg.match(/^(?:--math|-m)=(.+)$/);
     if (mathMatch) {
       options.math = mathMatch[1];
       continue;
     }
-    // URL rewriting (forwarded to the Less plugin). `--rewrite-urls` with no
-    // value is Less 4.x's `all`.
-    const rewriteUrlsMatch = arg.match(/^--rewrite-urls(?:=(.+))?$/);
+    // URL rewriting. `--rewrite-urls` with no value is `all`.
+    const rewriteUrlsMatch = arg.match(/^(?:--rewrite-urls|-ru)(?:=(.+))?$/);
     if (rewriteUrlsMatch) {
       options.rewriteUrls = rewriteUrlsMatch[1] ?? 'all';
       continue;
     }
-    const rootpathMatch = arg.match(/^--rootpath=(.+)$/);
+    const rootpathMatch = arg.match(/^(?:--rootpath|-rp)=(.+)$/);
     if (rootpathMatch) {
       options.rootpath = rootpathMatch[1];
       continue;
@@ -197,12 +258,34 @@ function parseArgs() {
       }
       continue;
     }
-    // Deprecated 4.x spellings (--strict-units, --strict-units=on|off, -su=on|off)
-    // set the deprecated `strictUnits` boolean; `createLessOptions` maps it to
-    // `unitMode` and warns during compile, after the logger listener is attached.
-    const strictUnitsMatch = arg.match(/^(?:--strict-units|-su)(?:=(on|off))?$/);
-    if (strictUnitsMatch) {
-      options.strictUnits = strictUnitsMatch[1] !== 'off';
+    // The deprecated booleans; `createLessOptions` maps each to its mode and
+    // warns during the compile, after the logger listener is attached.
+    const strictMatch = arg.match(/^(?:--strict-(math|units)|-s([mu]))(?:=(.*))?$/);
+    if (strictMatch) {
+      const isMath = strictMatch[1] === 'math' || strictMatch[2] === 'm';
+      options[isMath ? 'strictMath' : 'strictUnits'] = parseOnOff(arg, strictMatch[3]);
+      continue;
+    }
+    // Accepted with no effect; the compile warns.
+    if (arg === '--strict-imports') {
+      options.strictImports = true;
+      continue;
+    }
+    const lineNumbersMatch = arg.match(/^--line-numbers=(comments|mediaquery|all)$/);
+    if (lineNumbersMatch) {
+      options.dumpLineNumbers = lineNumbersMatch[1];
+      continue;
+    }
+    // Comma-separated hosts, repeatable, as `=HOSTS` or as the next argument.
+    const remoteMatch = arg.match(/^--allow-remote-imports(?:=(.*))?$/);
+    if (remoteMatch) {
+      const hosts = (remoteMatch[1] ?? args[++i] ?? '').split(',').filter(Boolean);
+      (options.allowRemoteImports ??= []).push(...hosts);
+      continue;
+    }
+    const pluginMatch = arg.match(/^--plugin=([^=]+)(?:=(.*))?$/);
+    if (pluginMatch) {
+      plugins.push({ arg, name: pluginMatch[1], value: pluginMatch[2] });
       continue;
     }
     // --global-var=NAME=VALUE / --modify-var=NAME=VALUE, repeatable. The name
@@ -222,6 +305,11 @@ function parseArgs() {
     const unitModeMatch = arg.match(/^--unit-mode=(.+)$/);
     if (unitModeMatch) {
       options.unitMode = unitModeMatch[1];
+      continue;
+    }
+    const moduleModeMatch = arg.match(/^--module-mode=(.+)$/);
+    if (moduleModeMatch) {
+      options.moduleMode = moduleModeMatch[1];
       continue;
     }
     const optionName = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
@@ -247,17 +335,23 @@ function parseArgs() {
       options.color = false;
       continue;
     }
-    if (arg === '-' || arg.endsWith('.less') || arg.endsWith('.css')) {
+    if (arg === '-' || !arg.startsWith('-')) {
       if (input === null) {
-        input = arg === '-' ? '-' : path.resolve(process.cwd(), arg);
+        input = arg === '-' ? '-' : path.resolve(arg);
       } else if (output === null) {
-        output = path.resolve(process.cwd(), arg);
+        output = path.resolve(arg);
+      } else {
+        console.error(`lessc: unexpected argument ${arg}`);
+        process.exit(1);
       }
       continue;
     }
-    if (arg.startsWith('-')) {
+    // `--NAME[=OPTIONS]` can name a plugin; anything else is an error.
+    const namedPluginMatch = arg.match(/^--([a-z][\w-]*)(?:=(.*))?$/i);
+    if (!namedPluginMatch) {
       failUnsupportedOption(arg, 'unknown flags are not supported');
     }
+    plugins.push({ arg, name: namedPluginMatch[1], value: namedPluginMatch[2] });
   }
 }
 
@@ -299,13 +393,49 @@ function resolveSourceMap() {
   return mapFilePath;
 }
 
+// Name each source in the map relative to the folder the map is read from (the
+// `.map` file's, or the CSS file's for an inline map), so no machine path is
+// written. `--source-map-basepath` replaces that folder, and
+// `--source-map-rootpath` is the caller's own prefix, left as it is.
+function relativizeSources(result, mapFilePath) {
+  const { sourceMapBasepath, sourceMapRootpath } = sourceMapOptions;
+  if (!result.map || sourceMapRootpath !== undefined || !(mapFilePath || output)) {
+    return;
+  }
+  const from = path.resolve(sourceMapBasepath ?? path.dirname(options.filename));
+  const to = sourceMapBasepath === undefined ? path.dirname(mapFilePath ?? output) : from;
+  const map = JSON.parse(result.map);
+  map.sources = map.sources.map((source) => /^[a-z][a-z\d+.-]+:/i.test(source)
+    ? source
+    : path.relative(to, path.resolve(from, source)).split(path.sep).join('/'));
+  result.map = JSON.stringify(map);
+  if (sourceMapOptions.sourceMapFileInline) {
+    result.css = result.css.replace(
+      /(sourceMappingURL=data:application\/json;base64,)[\w+/=]+( \*\/)$/,
+      (_, start, end) => start + Buffer.from(result.map).toString('base64') + end
+    );
+  }
+}
+
+// A makefile rule: the CSS file, then the files it is rebuilt for.
+function makeRule(target, files) {
+  const [name, ...needs] = [target, ...files].map((file) =>
+    path.relative('', file).split(path.sep).join('/').replace(/[ #]/g, '\\$&').replace(/\$/g, '$$$$'));
+  return `${name}: ${needs.join(' ')}`.trimEnd();
+}
+
 async function run() {
   parseArgs();
 
   if (!input) {
     console.error('lessc: no input files');
-    console.error('');
-    printUsage();
+    console.error('lessc: run `lessc --help` for usage.');
+    process.exit(1);
+  }
+
+  if (depends && !output) {
+    console.error('lessc: --depends needs the CSS output file, which the rule it writes is for');
+    process.exit(1);
   }
 
   const mapFilePath = resolveSourceMap();
@@ -323,6 +453,9 @@ async function run() {
   });
 
   try {
+    if (plugins.length > 0) {
+      options.plugins = await Promise.all(plugins.map(loadPlugin));
+    }
     let result;
     if (input === '-') {
       const data = await new Promise((resolve, reject) => {
@@ -332,14 +465,22 @@ async function run() {
         process.stdin.on('end', () => resolve(buf));
         process.stdin.on('error', reject);
       });
-      result = await less.render(data, { ...options, filename: 'input.less' });
+      options.filename = 'input.less';
+      result = await less.render(data, options);
     } else {
       options.filename = input;
       options.paths = [path.dirname(input), ...options.paths];
       result = await less.renderFile(input, options);
     }
 
-    if (output) {
+    if (depends) {
+      if (!silent) outputJessDiagnostics([], result.warnings || []);
+      console.log(makeRule(output, result.imports));
+      return;
+    }
+
+    relativizeSources(result, mapFilePath);
+    if (output && !options.lint) {
       fs.mkdirSync(path.dirname(output), { recursive: true });
       fs.writeFileSync(output, result.css, 'utf8');
       if (!silent) outputJessDiagnostics([], result.warnings || []);

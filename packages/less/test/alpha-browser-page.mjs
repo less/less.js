@@ -56,7 +56,8 @@ function makePage({ sheets, files = {}, options, readyState = 'loading' }) {
         TextEncoder,
         TextDecoder,
         queueMicrotask,
-        performance
+        performance,
+        btoa
     };
     window.window = window;
     window.globalThis = window;
@@ -236,3 +237,39 @@ for (const [loader, source] of Object.entries(probes)) {
 // The dev build is an export of the package.
 assert.ok(existsSync(fileURLToPath(import.meta.resolve('less/dist/less-browser-dev.js'))));
 console.log('Less browser export condition passed');
+
+// --- `@import` in a page's sheets: fetched relative to the sheet it is written in.
+{
+    const files = {
+        'http://localhost/styles/main.less': '@import "lib/theme";\n@import (reference) "ref.less";\n@import "reset.css";\n.a { color: @brand; .shared(); }\n',
+        'http://localhost/styles/lib/theme.less': '@import "../vars";\n.theme { b: @brand; }\n',
+        'http://localhost/styles/vars.less': '@brand: teal;\n',
+        'http://localhost/styles/ref.less': '.shared() { s: 1; }\n.hidden { h: 1; }\n',
+        'http://localhost/inline.less': '.i { c: @c; }\n',
+        'http://localhost/lib/deep.less': '.d { d: 1; }\n',
+        'http://localhost/styles/bad.less': '.x {\n  y: @nope;\n}\n'
+    };
+    const linked = { tagName: 'LINK', rel: 'stylesheet/less', href: 'http://localhost/styles/main.less', media: '' };
+    const written = { tagName: 'STYLE', type: 'text/less', media: '', textContent: '@c: red;\n@import "inline";\n@import "deep";\n.s { t: @c; }' };
+    const importing = makePage({ sheets: [linked, written], files, options: { paths: ['lib'] }, readyState: 'complete' });
+    await importing.less.pageLoadFinished;
+    assert.equal(importing.cssOf(linked).textContent,
+        '@import "http://localhost/styles/reset.css";\n.theme {\n  b: teal;\n}\n.a {\n  color: teal;\n  s: 1;\n}\n');
+    assert.equal(importing.cssOf(written).textContent, '.i {\n  c: red;\n}\n.d {\n  d: 1;\n}\n.s {\n  t: red;\n}\n');
+
+    const { less } = importing;
+    assert.equal((await less.render('@import "vars"; .a { b: @brand; }', { filename: 'http://localhost/styles/x.less' })).css, '.a {\n  b: teal;\n}\n');
+    await assert.rejects(less.render('@import "bad";', { filename: 'http://localhost/styles/x.less' }), ({ filename, line, extract }) => {
+        assert.deepEqual({ filename, line, extract: [...extract] },
+            { filename: 'http://localhost/styles/bad.less', line: 2, extract: ['.x {', '  y: @nope;', '}'] });
+        return true;
+    });
+    assert.equal((await less.render('@use "#less"; .a { b: @less.darken(#c00, 10%); }')).css, '.a {\n  b: #990000;\n}\n');
+    const mapped = (await less.render('.a { b: "é"; }', { sourceMap: { sourceMapFileInline: true } })).css;
+    assert.equal(JSON.parse(Buffer.from(mapped.split('base64,')[1].replace(/\s*\*\/\s*$/, ''), 'base64').toString()).version, 3);
+    await assert.rejects(less.render('.a { b: c; }\n@import "missing";'), (error) => {
+        assert.match(error.message, /missing/);
+        assert.equal(error.line, 2);
+        return true;
+    });
+}

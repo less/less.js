@@ -201,6 +201,9 @@ function makeFakeRepo({ packageVersion }) {
       dependencies: {
         '@jesscss/compiler': JESS_TEST_VERSION,
         '@jesscss/core': JESS_TEST_VERSION,
+        '@jesscss/css-parser': JESS_TEST_VERSION,
+        '@jesscss/fns': JESS_TEST_VERSION,
+        '@jesscss/patch-css': JESS_TEST_VERSION,
         '@jesscss/plugin-less': JESS_TEST_VERSION,
         '@jesscss/plugin-less-compat': JESS_TEST_VERSION,
         '@jesscss/plugin-node-modules': JESS_TEST_VERSION,

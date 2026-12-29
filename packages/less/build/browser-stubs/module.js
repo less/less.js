@@ -1,22 +1,23 @@
 /**
- * Browser stub for `module` / `node:module`.
- *
- * `createRequire` is only used on the file/plugin-resolution path (resolving a
- * package.json for versioning, or an `@import`ed node module). None of that runs
- * for a single-file, no-filePath render. Return a require shim whose calls throw
- * clearly if that path is ever reached in the browser.
+ * Browser stub for `module` / `node:module`: a `require` that has only the module
+ * `@use "#less"` names, bundled here. Anything else would need `node_modules`.
  */
+import * as lessFunctions from '@jesscss/fns/less';
 
-function unsupported() {
-  throw new Error(
-    'Less v5 browser preview: module resolution (createRequire) is unsupported (single-file only).'
-  );
+const LESS_FUNCTIONS = '/@jesscss/fns/less.js';
+
+/** @param {string} file */
+export const isBundled = (file) => file === LESS_FUNCTIONS;
+
+/** @param {string} id */
+function unsupported(id) {
+  throw new Error(`The browser build of Less cannot load "${id}": it has no Node modules or JavaScript files. Use the Node build (\`less\`).`);
 }
 
 export function createRequire() {
-  const req = () => unsupported();
-  req.resolve = () => unsupported();
-  return req;
+  return Object.assign((id) => isBundled(id) ? lessFunctions : unsupported(id), {
+    resolve: (id) => id === '@jesscss/fns/less' ? LESS_FUNCTIONS : unsupported(id)
+  });
 }
 
 export default { createRequire };

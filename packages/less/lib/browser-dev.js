@@ -3,10 +3,9 @@
  * production compiles ahead of time and uses `@expose` for runtime values.
  *
  * A single-file, in-browser Less→CSS compiler. It drives `@jesscss/compiler`'s
- * `renderToResult` with an inline `source` and NO `filePath`, so the Node-only
- * config-discovery layer (cosmiconfig/env-paths/fs) is never reached. `@import`
- * / file access is unsupported here (see build/browser-stubs/fs.js), including
- * inside the page's Less sheets.
+ * `renderToResult` with an inline `source`. There is no disk (see
+ * build/browser-stubs/fs.js): an `@import` is fetched, relative to the sheet it
+ * is written in, and functions that read a file find none.
  *
  * Bundled to an IIFE that defines `window.less` with the same public shape as
  * the Less 4.x browser build: `less.render(input, options?, callback?)` returns
@@ -21,7 +20,7 @@
  */
 
 import { Compiler } from '@jesscss/compiler';
-import { createLessOptions, mapRenderResult, prepareEntrySource } from './options.js';
+import { createLessOptions, lessCompilerHooks, mapRenderResult, renderErrorMessage } from './options.js';
 
 /* Injected at build time from packages/less/package.json. */
 /* global __LESS_VERSION__ */
@@ -32,22 +31,27 @@ const versionArray = semver.split('.').map((n) => parseInt(n, 10) || 0).slice(0,
  * Build a Less-4.x-shaped error from the first Jess diagnostic. No fs fallback:
  * in the browser there is no file to re-read for the source extract.
  * @param {import('./options.js').JessRenderResult} result
+ * @param {string|undefined} filename the caller's name for the input
+ * @param {URL|undefined} sheet where the input is, which its imports are relative to
  */
-function createRenderError(result, filename) {
+function createRenderError(result, filename, sheet) {
   const diagnostic = (result?.errors || [])[0];
   // A position in text the compiler added (banner/globalVars/modifyVars) is
   // counted in the prepared text, not the file; the message says so, so a tool
   // that shows only message + filename:line does not point into the file.
-  const message = diagnostic?.message || 'Less render failed';
-  const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
+  const error = new Error(renderErrorMessage(diagnostic));
+  error.fix = diagnostic?.fix;
   error.type = diagnostic?.phase || 'Syntax';
-  // No file in the browser: the compiler names the input `virtual.less`, so the
-  // caller's `filename` (a page sheet's URL) wins.
-  error.filename = filename || diagnostic?.filePath || 'input';
+  // The compiler knows the input by its path. The caller's `filename` (a page
+  // sheet's URL) wins; an imported sheet is named by its URL.
+  const file = diagnostic?.filePath;
+  error.filename = sheet && file && file !== sheet.pathname
+    ? new URL(file, sheet).href
+    : filename || file || 'input';
   error.line = diagnostic?.line || 1;
   error.column = diagnostic?.column || 1;
   const lines = diagnostic?.lines;
-  error.extract = Array.isArray(lines) ? lines.map(String) : undefined;
+  error.extract = lines && [error.line - 1, error.line, error.line + 1].filter((line) => line in lines).map((line) => lines[line]);
   error.jessErrors = result?.errors || [];
   error.jessWarnings = result?.warnings || [];
   return error;
@@ -65,6 +69,33 @@ function warnDevOnly() {
     );
   }
 }
+
+/**
+ * Loads what `sheet` imports from its server: a Less 4 file manager, as the
+ * browser build of Less 4 had. Paths are URL paths on the sheet's origin.
+ * @param {URL} sheet
+ */
+const pageFiles = (sheet) => ({
+  supports: () => true,
+  /**
+   * @param {string} name
+   * @param {string} directory
+   * @param {{ paths: string[], ext: string }} options
+   */
+  async loadFile(name, directory, { paths, ext }) {
+    const names = /\.[a-z]+$|[?#]/i.test(name) ? [name] : [name + ext, name];
+    for (const base of [directory, ...paths].map((dir) => `${dir}/`.replace(/\/+$/, '/'))) {
+      for (const candidate of names) {
+        const url = new URL(candidate, new URL(base, sheet));
+        const response = await fetch(url.href);
+        if (response.ok) {
+          return { filename: url.pathname, contents: await response.text() };
+        }
+      }
+    }
+    throw Object.assign(new Error(`'${name}' wasn't found`), { type: 'File' });
+  }
+});
 
 /** @param {unknown} vars */
 const hasVars = (vars) => vars != null && typeof vars === 'object' && Object.keys(vars).length > 0;
@@ -89,17 +120,22 @@ function render(input, options, callback) {
     warnDevOnly();
   }
   const promise = (async () => {
-    const { configOptions, sourceOptions } = createLessOptions(options);
+    const page = typeof location === 'undefined' ? undefined : location.href;
+    const sheet = page && new URL(options.filename ?? '', page);
+    const plugins = sheet
+      ? [{ install: (_less, manager) => manager.addFileManager(pageFiles(sheet)) }, ...(options.plugins ?? [])]
+      : options.plugins;
+    const { configOptions, sourceOptions } = createLessOptions({ ...options, plugins });
     // ponytail: fresh Compiler per call — no defaultPlugins hook, so no
     // node-modules import plugin and no @jesscss/plugin-js. Single-file preview
     // rarely re-renders in a hot loop; a cache map is not worth the surface.
-    const compiler = new Compiler(configOptions, { prepareSource: prepareEntrySource });
+    const compiler = new Compiler(configOptions, lessCompilerHooks());
     const result = await compiler.renderToResult(
-      { source: input, language: 'less', extension: '.less' },
+      { source: input, filePath: sheet?.pathname, language: 'less', extension: '.less' },
       { ...configOptions, language: sourceOptions, suppressWarnings: true }
     );
     if (result.errors?.length) {
-      throw createRenderError(result, options.filename);
+      throw createRenderError(result, options.filename, sheet);
     }
     return mapRenderResult(result, options);
   })();

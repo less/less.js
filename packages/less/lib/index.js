@@ -4,16 +4,19 @@
  * This module provides a Less-compatible API backed by the Jess compiler.
  * It supports the same `less.render()` interface that Less 4.x users expect,
  * while delegating all parsing, evaluation, and output to Jess with the
- * `@jesscss/plugin-less` and `@jesscss/plugin-less-compat` plugins.
+ * `@jesscss/plugin-less` plugin.
  *
  * @module less
  */
 
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
+import path from 'node:path';
 import { Compiler } from '@jesscss/compiler';
+import lessPlugin from '@jesscss/plugin-less';
+import { LessFileManager as FileManager } from '@jesscss/plugin-less-compat';
 import { LessCompiler } from './less-compiler.js';
-import { createLessOptions, getCompilerCacheKey, mapRenderResult } from './options.js';
+import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
 import { version } from './version.js';
 import { logger } from './logger.js';
 import { lesscHelper } from './lessc-helper.js';
@@ -54,9 +57,12 @@ function createRenderErrorFromJessDiagnostic(result, filePath) {
   // A position in text the compiler added (banner/globalVars/modifyVars) is
   // counted in the prepared text, not the file; the message says so, so a tool
   // that shows only message + filename:line does not point into the file.
-  const message = diagnostic?.message || 'Less render failed';
-  const error = new Error(diagnostic?.note ? `${message}. ${diagnostic.note}` : message);
+  const { message, stack } = new Error(renderErrorMessage(diagnostic));
+  // Not a native Error: `postMessage` copies only the message and stack of one,
+  // so a build tool that compiles in a worker would lose the position.
+  const error = Object.assign(Object.create(Error.prototype), { message, stack });
 
+  error.fix = diagnostic?.fix;
   error.type = diagnostic?.phase || 'Syntax';
   error.filename = diagnostic?.filePath || filePath;
   error.line = diagnostic?.line || 1;
@@ -82,33 +88,54 @@ function getCompiler(configOptions) {
 }
 
 /**
+ * @param {import('./index.cjs').LessRenderOptions} options
+ * @param {(filePath?: string) => unknown} entry what to compile, given the absolute `filename`
+ * @returns {Promise<import('./index.cjs').LessRenderResult>}
+ */
+async function compile(options, entry) {
+  let result, filePath;
+  try {
+    const { configOptions, sourceOptions, ...mapped } = createLessOptions(options);
+    filePath = mapped.filePath;
+    result = await getCompiler(configOptions).renderToResult(
+      entry(filePath),
+      { ...configOptions, language: sourceOptions, suppressWarnings: true }
+    );
+  } catch (error) {
+    // An option or a `styles.config` was rejected before the plugins were
+    // installed. Install them: less-loader reads what its plugin set up, and
+    // fails with an error of its own without it.
+    lessPlugin({ plugins: options?.plugins ?? [] }).prewarm();
+    throw error;
+  }
+  if (result.errors?.length) {
+    throw createRenderErrorFromJessDiagnostic(result, filePath);
+  }
+  const output = mapRenderResult(result, options);
+  if (options?.js === true && result.runtime) {
+    // `less/runtime/…` is Jess's own packages, under a name the caller's project can import.
+    const { pageModule } = await import('@jesscss/compiler/page-module');
+    output.js = pageModule(result.runtime, { from: name => name.replace('@jesscss/', 'less/runtime/') });
+  }
+  return output;
+}
+
+/**
  * Render Less source to CSS.
  *
  * @param {string} input - Less source string
- * @param {import('./options.js').LessRenderOptions} [options={}]
+ * @param {import('./index.cjs').LessRenderOptions} [options={}]
  * @param {Function} [callback] - Optional Node-style callback(err, result)
- * @returns {Promise<import('./options.js').LessRenderResult>}
+ * @returns {Promise<import('./index.cjs').LessRenderResult>}
  */
 function render(input, options = {}, callback) {
   if (typeof options === 'function') {
     callback = options;
     options = {};
   }
-  const promise = (async () => {
-    const { configOptions, filePath, sourceOptions } = createLessOptions(options, { source: input });
-    const compiler = getCompiler(configOptions);
-
-    const result = await compiler.renderToResult(
-      { source: input, filePath, language: 'less', extension: '.less' },
-      { ...configOptions, language: sourceOptions, suppressWarnings: true }
-    );
-
-    if (result.errors?.length) {
-      throw createRenderErrorFromJessDiagnostic(result, filePath);
-    }
-
-    return mapRenderResult(result, options);
-  })();
+  // A byte order mark is part of the file, not of the stylesheet.
+  const source = typeof input === 'string' ? input.replace(/^\uFEFF/, '') : input;
+  const promise = compile(options, filePath => ({ source, filePath, language: 'less', extension: '.less' }));
 
   if (callback) {
     promise.then(
@@ -122,20 +149,14 @@ function render(input, options = {}, callback) {
 /**
  * Render a Less file to CSS.
  *
- * @param {string} filePath - Absolute or relative path to .less file
- * @param {import('./options.js').LessRenderOptions} [options={}]
- * @returns {Promise<import('./options.js').LessRenderResult>}
+ * @param {string} file - Absolute path, or relative to the working directory
+ * @param {import('./index.cjs').LessRenderOptions} [options={}]
+ * @returns {Promise<import('./index.cjs').LessRenderResult>}
  */
-async function renderFile(filePath, options = {}) {
-  const source = await readFile(filePath, 'utf8');
-  const { configOptions, sourceOptions } = createLessOptions(options, { source });
-  const compiler = getCompiler(configOptions);
-
-  const result = await compiler.renderToResult(filePath, { ...configOptions, language: sourceOptions, suppressWarnings: true });
-  if (result.errors?.length) {
-    throw createRenderErrorFromJessDiagnostic(result, filePath);
-  }
-  return mapRenderResult(result, options);
+async function renderFile(file, options = {}) {
+  const filePath = path.resolve(file);
+  await access(filePath); // a missing entry rejects with ENOENT, not as a missing import
+  return compile({ ...options, filename: filePath }, () => filePath);
 }
 
 /**
@@ -149,7 +170,7 @@ async function renderFile(filePath, options = {}) {
  * (registry -> defineFunction bridge + tree-node shims) is built. Tracked for
  * the broader Less-runner/API-parity work; see also test/less-test.js guards.
  *
- * @type {import('./types.js').LessStatic}
+ * @type {import('./index.cjs').LessStatic}
  */
 const less = {
   version: lessVersion,
@@ -158,7 +179,8 @@ const less = {
   logger,
   lesscHelper,
   Compiler,
+  FileManager,
 };
 
 export default less;
-export { render, renderFile, logger, lesscHelper, Compiler, lessVersion as version };
+export { render, renderFile, logger, lesscHelper, Compiler, FileManager, lessVersion as version };

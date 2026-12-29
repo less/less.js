@@ -1,6 +1,7 @@
 import { Compiler } from '@jesscss/compiler';
 import nodeModulesPlugin from '@jesscss/plugin-node-modules';
-import { prepareEntrySource } from './options.js';
+import { CssPlugin } from './css-plugin.js';
+import { lessCompilerHooks } from './options.js';
 
 /**
  * The compiler `less.render()` runs: the Jess compiler with Less's default
@@ -20,8 +21,8 @@ export class LessCompiler extends Compiler {
    */
   constructor(configOptions) {
     super(configOptions, {
-      defaultPlugins: context => [nodeModulesPlugin({ basePath: context.resolutionBaseDir })],
-      prepareSource: prepareEntrySource,
+      ...lessCompilerHooks(),
+      defaultPlugins: context => [nodeModulesPlugin({ basePath: context.resolutionBaseDir }), new CssPlugin()],
       scriptPluginSpecifier: '@jesscss/plugin-js',
       scriptPluginResolveFrom: import.meta.url
     });

@@ -40,6 +40,19 @@ Less extends CSS with variables, mixins, functions, nesting, and more — then c
 npm install less@beta
 ```
 
+Vite and `less-loader` do not list Less 5 in their peer dependencies yet, so npm
+stops with `ERESOLVE` when it installs them together. Tell npm to use your version
+in `package.json`:
+
+```json
+{
+  "overrides": {
+    "vite": { "less": "$less" },
+    "less-loader": { "less": "$less" }
+  }
+}
+```
+
 ## Usage
 
 ### Node.js

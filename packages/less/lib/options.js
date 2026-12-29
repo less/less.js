@@ -74,13 +74,13 @@ function resolveCollapseNesting(value) {
 
 /**
  * A Less 4 boolean option that is now a deprecated alias of `name`: `true` is
- * `name: whenTrue`, a falsy value sets nothing, and an explicit `name` wins
- * without a warning.
+ * `name: whenTrue`, a falsy value is the default of `name`, so it also turns off
+ * a `styles.config`'s setting, and an explicit `name` wins without a warning.
  * @param {import('./index.cjs').LessRenderOptions} opts
  * @param {string} alias
  * @param {string} name
  * @param {string} whenTrue
- * @param {string} fallback the default of `name`, for the warning
+ * @param {string} fallback the default of `name`
  * @param {string} [hint] added to the warning for a falsy value
  */
 function resolveAlias(opts, alias, name, whenTrue, fallback, hint = '') {
@@ -92,7 +92,7 @@ function resolveAlias(opts, alias, name, whenTrue, fallback, hint = '') {
     `${alias} is deprecated; use ${name}. ${alias}: ${String(opts[alias])} now means `
     + (on ? `${name}: '${whenTrue}'` : `the default, ${name}: '${fallback}'${hint}`)
   );
-  return on ? whenTrue : undefined;
+  return on ? whenTrue : fallback;
 }
 
 /**
@@ -186,7 +186,7 @@ export function createLessOptions(options) {
     unitMode: resolveAlias(opts, 'strictUnits', 'unitMode', 'strict', 'preserve',
       " (Less 4 unit folding is unitMode: 'loose')"),
     // No warning: `less-loader` sets `relativeUrls: true` itself, for every file.
-    rewriteUrls: opts.rewriteUrls ?? (opts.relativeUrls ? 'all' : undefined),
+    rewriteUrls: opts.rewriteUrls ?? (opts.relativeUrls === undefined ? undefined : opts.relativeUrls ? 'all' : 'off'),
   };
   for (const key of [
     'moduleMode', 'rootpath', 'urlArgs', 'processImports', 'allowLeakyScope',

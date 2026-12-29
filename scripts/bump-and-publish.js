@@ -30,6 +30,9 @@ const PACKAGES_DIR = path.join(ROOT_DIR, 'packages');
 const JESS_RUNTIME_DEPENDENCIES = [
   '@jesscss/compiler',
   '@jesscss/core',
+  '@jesscss/css-parser',
+  '@jesscss/fns',
+  '@jesscss/patch-css',
   '@jesscss/plugin-less',
   '@jesscss/plugin-less-compat',
   '@jesscss/plugin-node-modules'

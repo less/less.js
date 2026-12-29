@@ -106,6 +106,8 @@ async function testConfigPrecedence() {
     const explicit = { math: 'always', unitMode: 'preserve', rewriteUrls: 'off', rootpath: 'x/', urlArgs: 'v=2' };
     const expected = '.i { u: url(x/i.png?v=2); } .a { b: 2; c: calc(1px + 1em); }';
     assert.equal(await render(explicit), expected);
+    assert.equal(await render({ strictMath: false, relativeUrls: false }),
+        '.i { u: url(r/i.png?v=1); } .a { b: 2; c: 2px; }', 'a false alias turns the config setting off');
 
     write('cfg2/package.json', '{}');
     write('cfg2/a.less', '.a { b: 1 + 1; c: 1px + 1em; d: darken(red, 10%); }');

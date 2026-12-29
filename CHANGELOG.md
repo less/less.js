@@ -17,7 +17,8 @@ what is intentionally not carried over from Less 4.
   and names.
 - Functions in a JavaScript module can return `dimension()`, `color()`, `list()` and the
   other values of `@jesscss/core`. Sizes and colors from JSON files can be calculated with.
-- A missing `;` between a call and the next declaration is an error at that place.
+- A missing `;` after `@name()` or `@lib.name()` and before a declaration is an error at
+  that place.
 - In nested output, `:extend()` finds rules it missed: the Less port of Bootstrap 4 has
   `.container-sm` to `.container-xl` in its `.navbar` rule.
 - Two themes that compose one file with different values each keep their own extends.

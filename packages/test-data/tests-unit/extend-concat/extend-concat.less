@@ -1,0 +1,72 @@
+.box {
+  padding: 24px;
+
+  &--large {
+    padding: 48px;
+  }
+}
+
+.foo {
+  &:extend(.box--large);
+}
+
+.top {
+  &-first {
+    background: black;
+
+    &-item {
+      color: white;
+    }
+  }
+
+  &-second {
+    background: green;
+
+    &-item:extend(.top-first-item) {}
+  }
+}
+
+.block {
+  &__elem {
+    width: 200px;
+  }
+
+  &__elem_mod_blue {
+    &:extend(.block__elem);
+    color: blue;
+  }
+}
+
+.hover {
+  &--large {
+    &:hover {
+      color: red;
+    }
+  }
+}
+
+.hover-copy:extend(.hover--large:hover) {}
+
+.keep {
+  color: navy;
+
+  &--large {
+    color: blue;
+  }
+}
+
+.keep-all:extend(.keep all) {}
+
+.plain--large {
+  margin: 0;
+}
+
+.plain-copy:extend(.plain--large) {}
+
+.wrap {
+  &.box--large {
+    border: 0;
+  }
+}
+
+.wrap-copy:extend(.wrap.box--large) {}

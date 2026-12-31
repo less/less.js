@@ -149,6 +149,7 @@ var globPatterns = [
     '!tests-config/modifyVars/*',
     '!tests-config/js-type-errors/*',
     '!tests-config/no-js-errors/*',
+    '!tests-config/math-parens-division-errors/*',
     '!tests-unit/import/import-remote.less',
 ];
 
@@ -158,6 +159,7 @@ var testMap = [
     { patterns: ['tests-error/parse/*.less'], verifyFunction: lessTester.testErrors },
     { patterns: ['tests-config/js-type-errors/*.less'], verifyFunction: lessTester.testTypeErrors },
     { patterns: ['tests-config/no-js-errors/*.less'], verifyFunction: lessTester.testErrors },
+    { patterns: ['tests-config/math-parens-division-errors/*.less'], verifyFunction: lessTester.testErrors },
     {
         patterns: [
             'tests-config/sourcemaps/**/*.less',

@@ -1,0 +1,4 @@
+OperationError: Operation on an invalid type in {path}negated-word.less on line 2, column 1:
+1 @name: gap;
+2 @prefixed: -@name;
+3 .a {

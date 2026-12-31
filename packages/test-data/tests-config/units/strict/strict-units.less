@@ -1,4 +1,7 @@
 .units {
   cancels-to-nothing: (1px / 1px);
   cancels: ((((10px / 5em) / 1px) * 3em) * 1px);
+  get-unit: get-unit((10px * 1em / 1em));
+  get-unit-cancelled: get-unit((10px / 2px));
+  get-unit-compound: get-unit((3em * 2px / 1s));
 }

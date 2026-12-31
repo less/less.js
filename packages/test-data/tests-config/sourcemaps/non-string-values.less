@@ -1,0 +1,11 @@
+// https://github.com/less/less.js/issues/3022
+@width: 10px;
+@number: (1 + 1);
+
+.non-string-values {
+  unit: get-unit(@width);
+  each(@number, {
+    number: @value;
+  });
+  after: ok;
+}

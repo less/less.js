@@ -30,7 +30,16 @@ class Negative extends Node {
         if (context.isMathOn('*')) {
             return (new Operation('*', [new Dimension(-1), /** @type {Node} */ (this.value)], false)).eval(context);
         }
-        return new Negative(/** @type {Node} */ (this.value).eval(context));
+        const value = /** @type {Node} */ (this.value).eval(context);
+
+        // A sign is not math: `-` in front of `-1px` is `1px`, where `--1px` is not valid CSS.
+        if (value instanceof Dimension && /** @type {number} */ (value.value) < 0) {
+            return new Dimension(-(/** @type {number} */ (value.value)), value.unit);
+        }
+        if (value instanceof Negative) {
+            return value.value;
+        }
+        return new Negative(value);
     }
 }
 

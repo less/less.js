@@ -3,6 +3,8 @@
 import Node from './node.js';
 import Operation from './operation.js';
 import Dimension from './dimension.js';
+import Keyword from './keyword.js';
+import Quoted from './quoted.js';
 
 class Negative extends Node {
     get type() { return 'Negative'; }
@@ -38,6 +40,11 @@ class Negative extends Node {
         }
         if (value instanceof Negative && value.value instanceof Dimension) {
             return value.value;
+        }
+
+        // As when math is on: a word or a string has no negative. An escaped string is written as it is.
+        if (value instanceof Keyword || (value instanceof Quoted && !value.escaped)) {
+            throw { type: 'Operation', message: 'Operation on an invalid type' };
         }
         return new Negative(value);
     }

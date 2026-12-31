@@ -40,3 +40,7 @@
 .test-rule-false-negatives {
   a: (;
 }
+.negated-variables {
+  number: 1px;
+  name: var(--gap);
+}

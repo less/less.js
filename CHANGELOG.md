@@ -1,5 +1,14 @@
 ## Change Log
 
+### v4.11.0 (2027-01-01)
+
+#### Changes
+
+- [#4608](https://github.com/less/less.js/pull/4608) fix: -@v is allowed again in calc() when @v is infinity (@matthew-dean)
+- [#4606](https://github.com/less/less.js/pull/4606) fix: a condition means the same in if() as in a guard (@matthew-dean)
+- [#4603](https://github.com/less/less.js/pull/4603) chore: release v4.10.0 (@app/github-actions)
+
+
 ### v4.10.0 (2026-12-31)
 
 #### Changes

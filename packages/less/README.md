@@ -104,7 +104,7 @@ const { css, js } = await less.render(source, { filename, js: true });
 
 For development, the package ships a browser build, `dist/less-browser-dev.js`
 (also what the unpkg / jsDelivr URL for `less` serves). It defines `window.less`
-with a subset of the Less 4 browser API:
+with the Less 4 browser API:
 
 - it compiles the page's `<link rel="stylesheet/less" href="…">` and
   `<style type="text/less">` sheets once the DOM is ready, and injects the CSS
@@ -112,7 +112,18 @@ with a subset of the Less 4 browser API:
   sheet's relative `url()`s resolve against the sheet, unless `rootpath` is set
   in `window.less` (then it applies to every sheet); `rewriteUrls: 'local'`
   rebases only `./` and `../` paths;
-- options come from a plain `window.less = { … }` object set before the script;
+- the page stays hidden until its CSS is in, unless `async: true`;
+- an error shows in the page with its file, line and source, until it is fixed.
+  `errorReporting` can be `'console'` or a function instead;
+- options come from a plain `window.less = { … }` object set before the script,
+  and from `data-` attributes of the script tag and of each `<link>`:
+  `data-global-vars='{"brand": "#c00"}'`;
+- `less.watch()`, or `#!watch` at the end of the page's address, recompiles when a
+  Less file or one it imports changes. `less.unwatch()` stops it, and `poll` sets
+  how often it checks, in milliseconds;
+- `functions`, `plugins` and `window.LESS_PLUGINS` add functions, which can return
+  `new less.tree.Dimension(1, 'px')` and the other nodes of `less.tree`;
+- `onReady: false` compiles nothing until the page calls `less.refresh()`;
 - `less.render(input, options?, callback?)` compiles a string;
 - `less.modifyVars(vars)` (and `less.refresh()`) recompile the page's sheets,
   replacing their CSS. A call before the DOM is ready applies to the first
@@ -122,12 +133,8 @@ The `modifyVars` and `globalVars` options, and `less.modifyVars()`, work only in
 this development build, not in production: using any of them warns once per
 page. For values that change at runtime, use `@expose`.
 
-Not carried over from the Less 4 browser build:
-
-- `<style type="text/x-less">` and `<link rel="stylesheet" type="text/less">`
-  are not recognized;
-- `less.modifyVars(vars)` replaces the vars of the previous call instead of
-  adding to them.
+Not carried over from the Less 4 browser build: `@plugin` in a page's stylesheet. Use
+`plugins` or `functions`.
 
 `@import` and `@compose` fetch the file from the server, relative to the sheet
 they are written in. A web address, a JSON or JavaScript file and an npm package

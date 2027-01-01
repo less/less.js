@@ -1,5 +1,27 @@
 ## Change Log
 
+### v5.0.0-alpha.24 (2027-01-01)
+
+Install it with `npm install less@alpha`.
+
+#### Changes since alpha.23
+
+The development build for the browser, `dist/less-browser-dev.js`, does what the Less 4
+script tag did:
+
+- An error shows in the page with its file, line and source, until it is fixed.
+  `errorReporting` can be `'console'` or a function.
+- `less.watch()`, or `#!watch` in the page's address, recompiles when a Less file changes.
+- Options can be `data-` attributes of the script tag and of each `<link>`.
+- `functions`, `plugins`, `window.LESS_PLUGINS` and
+  `less.functions.functionRegistry.add()` add functions, and `less.tree` makes their values.
+- The page stays hidden until its CSS is in, unless `async: true`.
+- `onReady: false`, `less.registerStylesheets()` and `less.refreshStyles()` work, as do
+  `<style type="text/x-less">` and `<link rel="stylesheet" type="text/less">`.
+- `less.render()` uses the options of the page.
+
+`@plugin` in a page's stylesheet is not supported. Use `plugins` or `functions`.
+
 ### v5.0.0-alpha.23 (2027-01-01)
 
 Install it with `npm install less@alpha`. The

@@ -21,29 +21,46 @@ const bundle = readFileSync(new URL('../dist/less-browser-dev.js', import.meta.u
  * it. `files` are what `fetch` serves; setting `page.gate` makes a fetch started
  * then wait for it.
  */
-function makePage({ sheets, files = {}, options, readyState = 'loading' }) {
-    const head = { children: [] };
+function makePage({ sheets, files = {}, options, readyState = 'loading', dataset, hash = '#top' }) {
+    const head = { children: [], append: (el) => head.children.push(el) };
+    const body = { children: [], prepend: (el) => body.children.unshift(el) };
+    const element = (tag) => {
+        let text = '';
+        const el = {
+            tagName: tag.toUpperCase(), type: '', media: '', writes: 0, children: [], style: {},
+            get textContent() { return text; },
+            set textContent(value) { text = value; el.writes++; },
+            setAttribute: (name, value) => { el[name] = value; },
+            append: (child) => el.children.push(child),
+            remove: () => [head, body].forEach(({ children }) => children.includes(el) && children.splice(children.indexOf(el), 1))
+        };
+        return el;
+    };
     for (const el of sheets) {
         el.after = (node) => head.children.splice(head.children.indexOf(el) + 1, 0, node);
         head.children.push(el);
     }
-    const page = { head, logged: { warn: [], error: [] }, gate: undefined, onReady: undefined };
+    const page = { head, body, logged: { warn: [], error: [] }, gate: undefined, onReady: undefined };
     const document = {
         readyState,
+        head,
+        body,
+        currentScript: { dataset: dataset ?? {} },
         addEventListener(type, listener) {
             assert.equal(type, 'DOMContentLoaded');
             page.onReady = listener;
         },
         querySelectorAll(selector) {
-            assert.equal(selector, 'link[rel="stylesheet/less"][href], style[type="text/less"]');
-            return head.children.filter((el) =>
-                el.tagName === 'LINK' ? el.rel === 'stylesheet/less' : el.type === 'text/less');
+            const less = (el) => /^text\/(x-)?less$/.test(el.type);
+            return head.children.filter((el) => el.tagName === 'LINK'
+                ? el.rel === 'stylesheet/less' || (el.rel === 'stylesheet' && less(el))
+                : selector.includes('style[') && less(el));
         },
-        createElement: (tag) => ({ tagName: tag.toUpperCase(), type: '', media: '', textContent: '' })
+        createElement: element
     };
     const window = {
         less: options,
-        location: { href: 'http://localhost/page.html#top' },
+        location: { href: `http://localhost/page.html${hash}`, hash },
         document,
         console: { ...console, warn: (...a) => page.logged.warn.push(a), error: (...a) => page.logged.error.push(a) },
         fetch: async (url) => {
@@ -65,7 +82,8 @@ function makePage({ sheets, files = {}, options, readyState = 'loading' }) {
     vm.runInContext(bundle, vm.createContext(window));
     page.less = window.less;
     page.cssOf = (sheet) => head.children[head.children.indexOf(sheet) + 1];
-    page.outputs = () => head.children.filter((el) => el.tagName === 'STYLE' && el.type === '');
+    page.outputs = () => head.children.filter((el) => el.tagName === 'STYLE' && el.type === '' && !/display: none/.test(el.textContent));
+    page.hidden = () => head.children.some((el) => /^body \{ display: none/.test(el.textContent));
     return page;
 }
 
@@ -135,6 +153,7 @@ link.media = 'print';
 let release;
 page.gate = new Promise((resolve) => { release = resolve; });
 const older = less.modifyVars({ c: 'olive' });
+await new Promise((resolve) => setTimeout(resolve, 0));
 page.gate = undefined;
 await less.modifyVars({ c: 'navy' });
 assert.equal(linkStyle.textContent, linkCss('navy'));
@@ -158,6 +177,7 @@ const ownStyle = own.outputs()[0];
 let releaseGreen;
 own.gate = new Promise((resolve) => { releaseGreen = resolve; });
 const green = own.less.modifyVars({ c: 'green' });
+await new Promise((resolve) => setTimeout(resolve, 0));
 own.gate = undefined;
 await assert.rejects(own.less.modifyVars({ c: '@bad' }), 'the newer, bad call rejects');
 releaseGreen();
@@ -190,6 +210,153 @@ await plain.less.render('.r { a: @x; }', { globalVars: { x: 1 } });
 await plain.less.render('.r { a: @x; } @x: 1;', { modifyVars: { x: 2 } });
 assert.equal(plain.logged.warn.length, 1, 'render() with vars options warns, once per page');
 console.log('Less browser page compile / modifyVars passed');
+
+// --- The rest of the script tag's features.
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+const linkTo = (name, dataset) => ({ tagName: 'LINK', rel: 'stylesheet/less', href: `http://localhost/${name}`, media: '', dataset });
+const until = async (test, what) => {
+    for (let i = 0; i < 400 && !test(); i++) {
+        await settle(5);
+    }
+    assert.ok(test(), what);
+};
+{
+    // watch() recompiles when an imported file changes, writes nothing when none did, and stops.
+    const files = { 'http://localhost/w.less': '@import "c";\n.w { a: @c; }\n', 'http://localhost/c.less': '@c: red;\n' };
+    const watched = makePage({ sheets: [linkTo('w.less')], files, options: { poll: 5 }, readyState: 'complete', hash: '#!watch' });
+    await watched.less.pageLoadFinished;
+    const [style] = watched.outputs();
+    assert.equal(watched.less.watchMode, true, '#!watch starts it');
+    await settle(60);
+    assert.equal(style.writes, 1, 'an unchanged file recompiles nothing');
+    files['http://localhost/c.less'] = '@c: teal;\n';
+    await until(() => /teal/.test(style.textContent), 'an edited import recompiles');
+    files['http://localhost/c.less'] = '@d: teal;\n';
+    await until(() => watched.body.children.length === 1, 'a broken edit shows its error');
+    assert.match(style.textContent, /teal/, 'and keeps the last CSS');
+    files['http://localhost/c.less'] = '@c: navy;\n';
+    await until(() => /navy/.test(style.textContent), 'the fix recompiles');
+    assert.equal(watched.body.children.length, 0, 'and removes the error');
+    assert.equal(watched.less.unwatch(), false);
+    files['http://localhost/c.less'] = '@c: olive;\n';
+    await settle(60);
+    assert.match(style.textContent, /navy/, 'unwatch() stops it');
+    await watched.less.refresh();
+    const { writes } = style;
+    await watched.less.refresh();
+    assert.equal(style.writes, writes, 'the same CSS is not written again');
+}
+{
+    // An error shows in the page as text, where it is, with the lines around it.
+    const files = { 'http://localhost/e.less': '.e {\n  a: "<img onerror=x>" @nope;\n}\n' };
+    const broken = makePage({ sheets: [linkTo('e.less')], files, readyState: 'complete' });
+    assert.equal(broken.hidden(), true, 'the page waits for its CSS');
+    await assert.rejects(broken.less.pageLoadFinished);
+    assert.equal(broken.hidden(), false, 'and shows when it is done, errors included');
+    const [box] = broken.body.children;
+    assert.equal(box.className, 'less-error-message');
+    assert.equal(box.role, 'alert');
+    assert.match(box.textContent, /@nope[\s\S]*http:\/\/localhost\/e\.less:2:/);
+    assert.match(box.children[0].textContent, /<img onerror=x>/, 'the source is text, not HTML');
+
+    const seen = [];
+    const told = makePage({ sheets: [linkTo('e.less')], files: { ...files }, options: { errorReporting: (...args) => seen.push(args) }, readyState: 'complete' });
+    await assert.rejects(told.less.pageLoadFinished);
+    assert.deepEqual([seen[0][0], seen[0][2]], ['add', 'http://localhost/e.less']);
+    assert.match(seen[0][1].message, /@nope/);
+    assert.equal(told.body.children.length + told.logged.error.length, 0, 'a function is the only report');
+
+    const logs = makePage({ sheets: [linkTo('e.less')], files, dataset: { errorReporting: 'console' }, readyState: 'complete' });
+    await assert.rejects(logs.less.pageLoadFinished);
+    assert.deepEqual([logs.body.children.length, logs.logged.error.length], [0, 1]);
+}
+{
+    // Options in data- attributes: the script's for every sheet, a link's for itself.
+    const files = { 'http://localhost/a.less': '.a { a: @g; }\n', 'http://localhost/b.less': '.b { a: @g; }\n' };
+    const data = makePage({
+        sheets: [linkTo('a.less'), linkTo('b.less', { globalVars: '{"g": 2}', other: 'not json' })],
+        files, dataset: { globalVars: '{"g": 1}' }, options: { async: true }, readyState: 'complete'
+    });
+    assert.equal(data.hidden(), false, '`async` shows the page at once');
+    await data.less.pageLoadFinished;
+    assert.deepEqual(data.outputs().map((el) => el.textContent), ['.a {\n  a: 1;\n}\n', '.b {\n  a: 2;\n}\n']);
+    assert.equal(data.less.sheets.length, 2);
+}
+{
+    // `functions`, with the nodes of `less.tree`.
+    const options = { functions: { double: (n) => new fn.less.tree.Dimension(n.value * 2, n.unit) } };
+    const fn = makePage({ sheets: [{ tagName: 'STYLE', type: 'text/less', media: '', textContent: '.f { a: double(4px); }' }], options, readyState: 'complete' });
+    await fn.less.pageLoadFinished;
+    assert.equal(fn.outputs()[0].textContent, '.f {\n  a: 8px;\n}\n');
+}
+{
+    // `onReady: false` compiles when the page asks.
+    const waits = makePage({ sheets: [linkTo('a.less')], files: { 'http://localhost/a.less': '.a { a: 1; }\n' }, options: { onReady: false }, readyState: 'complete' });
+    await settle(20);
+    assert.deepEqual([waits.outputs().length, waits.hidden(), waits.less.pageLoadFinished], [0, false, undefined]);
+    await waits.less.registerStylesheets();
+    await waits.less.refreshStyles();
+    assert.equal(waits.outputs()[0].textContent, '.a {\n  a: 1;\n}\n');
+}
+{
+    // watch() finds a file that was missing, a sheet added later, and a file that goes away.
+    const files = { 'http://localhost/m.less': '@import (optional) "late";\n.m { a: 1; }\n' };
+    const found = makePage({ sheets: [linkTo('gone.less'), linkTo('m.less')], files, options: { poll: 5 }, readyState: 'complete', hash: '#!watch' });
+    await assert.rejects(found.less.pageLoadFinished, /could not load http:\/\/localhost\/gone\.less: 404/);
+    assert.equal(found.body.children.length, 1);
+    files['http://localhost/gone.less'] = '.g { a: 1; }\n';
+    await until(() => found.body.children.length === 0 && found.outputs().length === 2, 'the missing sheet compiles once it is there');
+    files['http://localhost/late.less'] = '.late { a: 1; }\n';
+    await until(() => found.outputs().some((el) => /\.late/.test(el.textContent)), 'and a missing optional import is picked up');
+    const added = linkTo('added.less');
+    added.after = (node) => found.head.children.push(node);
+    files['http://localhost/added.less'] = '.added { a: 1; }\n';
+    found.head.children.push(added);
+    await until(() => found.outputs().some((el) => /\.added/.test(el.textContent)), 'an added sheet compiles');
+    delete files['http://localhost/added.less'];
+    await until(() => found.body.children.length === 1, 'a deleted file is an error');
+    found.head.children.splice(found.head.children.indexOf(added), 1);
+    await found.less.refresh();
+    assert.equal(found.body.children.length, 0, 'a sheet that left the page takes its error along');
+    found.less.watch();
+    found.less.watch();
+    found.less.unwatch();
+}
+{
+    // An older call that fails after a newer one is done reports nothing.
+    const files = {
+        'http://localhost/o.less': '@v: "good";\n@import "@{v}";\n',
+        'http://localhost/good.less': '.o { a: 1; }\n', 'http://localhost/slow.less': '.o { a: @nope; }\n'
+    };
+    const late = makePage({ sheets: [linkTo('o.less')], files, readyState: 'complete' });
+    await late.less.pageLoadFinished;
+    let free;
+    late.gate = new Promise((resolve) => { free = resolve; });
+    const old = late.less.modifyVars({ v: '"slow"' });
+    await settle();
+    late.gate = undefined;
+    await late.less.modifyVars({ v: '"good"' });
+    free();
+    await assert.rejects(old);
+    assert.equal(late.body.children.length, 0, 'its error is not shown');
+}
+{
+    // less.render() takes the page's options; a function can be added through the registry.
+    const shared = makePage({ sheets: [], options: { globalVars: { g: 3 }, math: 'always' }, readyState: 'complete' });
+    shared.less.functions.functionRegistry.add('five', () => shared.less.dimension(5, 'px'));
+    assert.equal((await shared.less.render('.r { a: @g / 3; b: five(); }')).css, '.r {\n  a: 1;\n  b: 5px;\n}\n');
+    assert.equal((await shared.less.render('.r { a: @g / 3; }', { math: 'parens-division' })).css, '.r {\n  a: 3 / 3;\n}\n', 'its own options win');
+}
+{
+    // `<link rel="stylesheet" type="text/less">` is a Less sheet too; production shows no error in the page.
+    const typed = makePage({
+        sheets: [{ tagName: 'LINK', rel: 'stylesheet', type: 'text/less', href: 'http://localhost/t.less', media: '' }],
+        files: { 'http://localhost/t.less': '.t { a: @nope; }\n' }, options: { env: 'production' }, readyState: 'complete'
+    });
+    await assert.rejects(typed.less.pageLoadFinished, /@nope/);
+    assert.deepEqual([typed.body.children.length, typed.logged.error.length], [0, 1]);
+}
+console.log('Less browser watch / errors / data- options / functions passed');
 
 // Any other browser resolution of `less`, through `import` or `require`, gets
 // every name the Node entry exports (an ESM static named import of each links),

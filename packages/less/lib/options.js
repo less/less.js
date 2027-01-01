@@ -8,20 +8,6 @@ import path from 'node:path';
 import lessPlugin, { LessPluginResolver, prepareLessRootSource } from '@jesscss/plugin-less';
 import { logger } from './logger.js';
 
-const unsupportedAlphaOptions = new Map([
-  ['javascriptEnabled', 'inline JavaScript was removed. Load a JavaScript module with @use instead, and remove this option'],
-]);
-
-function validateAlphaOptions(options) {
-  for (const [name, reason] of unsupportedAlphaOptions) {
-    // A falsy value is the 4.x default ("off") and requests nothing, so it is
-    // a no-op here; only an actual request for the feature is unsupported.
-    if (options[name]) {
-      throw new Error(`${name} is not supported: ${reason}`);
-    }
-  }
-}
-
 /**
  * @param {any} value
  * @param {WeakSet<object>} [seen]
@@ -57,17 +43,17 @@ function stableStringify(value, seen = new WeakSet()) {
  * `collapseNesting` accepts `false` (keep authored nesting — the v5 default),
  * `'native'` (CSS Nesting desugaring: parent wrapped in `:is()`, child selector
  * lists distributed, specificity-faithful), `'compact'` (like `'native'` but
- * also folds same-combinator descendant runs into one `:is()`), or the
- * deprecated boolean `true` (alias for `'native'`). Anything else is rejected.
+ * also folds same-combinator descendant runs into one `:is()`), `'concat'` (joins
+ * selectors as text, as Less 4 did), or the deprecated boolean `true` (alias for `'native'`). Anything else is rejected.
  * @param {unknown} value
- * @returns {boolean|'native'|'compact'}
+ * @returns {boolean|'native'|'compact'|'concat'}
  */
 function resolveCollapseNesting(value) {
-  if (value === false || value === true || value === 'native' || value === 'compact') {
+  if (value === false || value === true || value === 'native' || value === 'compact' || value === 'concat') {
     return value;
   }
   throw new Error(
-    `collapseNesting must be false, 'native', 'compact', or true `
+    `collapseNesting must be false, 'native', 'compact', 'concat', or true `
     + `(deprecated alias for 'native'); got ${JSON.stringify(value)}`
   );
 }
@@ -167,7 +153,6 @@ function resolveSourceMap(opts) {
  */
 export function createLessOptions(options) {
   const opts = options || {};
-  validateAlphaOptions(opts);
   // Absolute, so imports, error filenames and source maps all name one file.
   const filePath = opts.filename ? path.resolve(opts.filename) : undefined;
 
@@ -189,7 +174,7 @@ export function createLessOptions(options) {
     rewriteUrls: opts.rewriteUrls ?? (opts.relativeUrls === undefined ? undefined : opts.relativeUrls ? 'all' : 'off'),
   };
   for (const key of [
-    'moduleMode', 'rootpath', 'urlArgs', 'processImports', 'allowLeakyScope',
+    'moduleMode', 'javascriptEnabled', 'rootpath', 'urlArgs', 'processImports', 'allowLeakyScope',
     'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure'
   ]) {
     language[key] = opts[key];

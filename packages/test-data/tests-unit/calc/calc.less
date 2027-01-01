@@ -44,4 +44,16 @@
   height: calc(100% - ((@v * 3) + (@v * 2)));
 }
 
-
+// `--1px` is not a number in CSS, so a browser drops the declaration it is in
+.calc-negated-variables {
+  @one: 1px;
+  @minus: -1px;
+  @negated: -@one;
+  positive: calc(100% + -@one);
+  negative: calc(100% + (-@minus * 2));
+  twice: calc(100% + (-@negated * 2));
+  parens: calc(100% + -(@minus));
+  var: calc(100% + -var(--x));
+  @endless: infinity;
+  infinity: calc(1px * -@endless);
+}

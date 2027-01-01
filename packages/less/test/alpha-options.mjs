@@ -171,7 +171,7 @@ function testLesscFlags() {
         '--allow-remote-imports=a.com', '-rp=x', '--rootpath=x', '-ru=local', '--rewrite-urls=all', '--url-args=x',
         '--source-map', '--source-map-inline', '--source-map-include-source', '--source-map-rootpath=x',
         '--source-map-basepath=x', '--source-map-url=x', '-sm=on', '--strict-math=Yes', '-su=off', '--strict-units',
-        '--line-numbers=all', '--strict-imports', '-M', '--depends'
+        '--js', '--no-js', '--line-numbers=all', '--strict-imports', '-M', '--depends'
     ];
     write('node_modules/less-plugin-test/index.js',
         'module.exports = class { setOptions(o) { this.o = o; } install(l, m, f) { const { o } = this; f.add("opt", () => o || "none"); } };');
@@ -187,6 +187,17 @@ function testLesscFlags() {
     const names = accepted.map((flag) => flag === '-Ishared' ? '-I' : flag.replace(/=.*/, ''));
     assert.deepEqual([...new Set(listed)].map((flag) => flag === '-IPATH' ? '-I' : flag).filter((flag, i, all) => all.indexOf(flag) === i).sort(),
         names.sort(), 'lessc --help lists exactly the accepted flags');
+
+    // Inline JavaScript is off by default. With `--js` it runs in a sandbox, or says what to install.
+    write('js.less', '.a { b: `1 + 1`; }');
+    for (const flags of [[], ['--no-js']]) {
+        const { status, stderr } = lessc([...flags, 'js.less']);
+        assert.equal(status, 1);
+        assert.match(stderr, /javascriptEnabled/);
+    }
+    const js = lessc(['--js', 'js.less']);
+    assert.match(js.status === 0 ? js.stdout : js.stderr, js.status === 0 ? /b: 2;/ : /@jesscss\/plugin-js/);
+    assert.match(js.stderr, js.status === 0 ? /deprecated/i : /plugin-js/);
 
     for (const flag of ['-m=parens', '-sm=on', '--strict-math=TRUE']) {
         assert.match(lessc([flag, 'p.less']).stdout, /b: 1 \+ 1;/, flag);

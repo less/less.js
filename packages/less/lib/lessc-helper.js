@@ -40,9 +40,10 @@ const lesscHelper = {
     console.log('  -l, --lint                            Report errors and warnings only; write no CSS.');
     console.log('  -M, --depends                         Print a makefile rule listing the imported files; write no CSS.');
     console.log('  -x, --compress                        Write minified CSS.');
-    console.log('  --collapse-nesting[=MODE]             Flatten nested rules: native (default), or compact.');
+    console.log('  --collapse-nesting[=MODE]             Flatten nested rules: native (default), compact, or concat (join as text, like Less 4).');
     console.log('  -m=MODE, --math=MODE                  Math mode: parens-division (default), always, or parens.');
     console.log('  --unit-mode=MODE                      Units in math: preserve (default), strict, or loose (Less 4 guessing).');
+    console.log('  --js, --no-js                         Run inline JavaScript (deprecated; needs @jesscss/plugin-js).');
     console.log('  --module-mode=MODE                    Less functions: auto (default: per file), or modern (always imported with @use).');
     console.log('  --global-var=NAME=VALUE               Declare @NAME before the file (repeatable); the file can override it.');
     console.log('  --modify-var=NAME=VALUE               Declare @NAME after the file (repeatable); it overrides the file.');

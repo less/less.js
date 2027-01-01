@@ -62,7 +62,7 @@ await realpath(compilerEntrypoint);
         [{ collapseNesting: true }]
     );
     // The enum passes through unchanged (true stays the deprecated alias).
-    for (const mode of [false, 'native', 'compact']) {
+    for (const mode of [false, 'native', 'compact', 'concat']) {
         assert.deepEqual(
             createLessOptions({ collapseNesting: mode }).configOptions.output,
             [{ collapseNesting: mode }],
@@ -71,7 +71,7 @@ await realpath(compilerEntrypoint);
     }
     assert.throws(
         () => createLessOptions({ collapseNesting: 'flatten' }),
-        /collapseNesting must be false, 'native', 'compact', or true/,
+        /collapseNesting must be false, 'native', 'compact', 'concat', or true/,
         'an unknown collapseNesting value is rejected'
     );
     // An explicit `undefined` (spread/forwarded options) is treated as omitted,
@@ -101,12 +101,7 @@ await realpath(compilerEntrypoint);
         [{ collapseNesting: 'native', compress: true, sourceMap: true }],
         'collapseNesting + compress + sourceMap combine in one entry'
     );
-    // javascriptEnabled stays rejected.
-    assert.throws(
-        () => createLessOptions({ javascriptEnabled: true }),
-        /javascriptEnabled is not supported/,
-        'javascriptEnabled still rejected'
-    );
+    assert.equal(createLessOptions({ javascriptEnabled: true }).configOptions.language.less.javascriptEnabled, true, 'javascriptEnabled reaches the compiler');
 
     // 'native' groups child branches of equal specificity in one :is() and
     // distributes branches of different specificity; 'compact' folds them all.
@@ -117,6 +112,8 @@ await realpath(compilerEntrypoint);
     assert.doesNotMatch(nativeCss, /:is\(\.c, #d\)/, "'native' keeps different specificities apart");
     const compactCss = (await less.render(listNest, { collapseNesting: 'compact' })).css;
     assert.match(compactCss, /:is\(\.a, \.b\) :is\(\.c, #d\)/, "'compact' folds the child list");
+    const concatCss = (await less.render('.a, .b { .c { .x& { y: 1 } } }\n', { collapseNesting: 'concat' })).css;
+    assert.equal(concatCss.replace(/\s+/g, ' ').trim(), '.x.a .c, .x.b .c { y: 1; }', "'concat' joins selectors as text");
 
     const source = '.parent { before: 1; .child { inside: 2; } after: 3; }\n';
     assert.equal((await less.render(source)).css, `.parent {

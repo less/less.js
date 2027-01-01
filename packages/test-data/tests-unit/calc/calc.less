@@ -53,4 +53,6 @@
   twice: calc(100% + (-@negated * 2));
   parens: calc(100% + -(@minus));
   var: calc(100% + -var(--x));
+  @endless: infinity;
+  infinity: calc(1px * -@endless);
 }

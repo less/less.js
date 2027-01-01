@@ -1,6 +1,10 @@
 // @ts-check
 /** @import { EvalContext, TreeVisitor } from './node.js' */
 import Node from './node.js';
+import Keyword from './keyword.js';
+
+/** @param {Node | boolean} value */
+const asKeyword = value => typeof value === 'boolean' ? (value ? Keyword.True : Keyword.False) : value;
 
 class Condition extends Node {
     get type() { return 'Condition'; }
@@ -43,7 +47,8 @@ class Condition extends Node {
             case 'and': result = Boolean(a && b); break;
             case 'or':  result = Boolean(a || b); break;
             default:
-                switch (Node.compare(a, b)) {
+                // A condition used as an operand, `(5 > 3) = (4 > 2)`, is its keyword
+                switch (Node.compare(asKeyword(a), asKeyword(b))) {
                     case -1:
                         result = this.op === '<' || this.op === '=<' || this.op === '<=';
                         break;

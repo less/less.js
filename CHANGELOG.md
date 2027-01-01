@@ -1,6 +1,6 @@
 ## Change Log
 
-### v5.0.0-beta.1 (2026-12-29)
+### v5.0.0-beta.1 (2026-12-31)
 
 The first Less 5 beta. Install it with `npm install less@beta`. The
 [Less 5 feature status](packages/less/V5-STATUS.md) lists what is supported and
@@ -8,7 +8,52 @@ what is intentionally not carried over from Less 4.
 
 #### Changes since alpha.22
 
-- Moves to Jess alpha.39, with the fixes and features below.
+- Moves to Jess alpha.41, with the fixes and features below.
+- Ant Design 3 and 4, NG-ZORRO, View Design and Semantic UI compile. Three things they
+  use are supported again, each with a warning that it is deprecated and will be removed
+  in a future version: inline JavaScript in backticks (`javascriptEnabled: true` or
+  `lessc --js`, with `@jesscss/plugin-js` installed; it cannot reach files, environment
+  variables or the network), variable names that start with a digit (`@14px`), and a
+  combinator at the end of a selector.
+- A mixin call uses the nearest scope that has a matching mixin. Importing Bootstrap 3
+  wrote 20 MB of CSS. A nested rule or mixin now hides one of its name further out.
+- Two settings bring back Less 4 output for libraries that depend on it.
+  `collapseNesting: 'concat'` joins selectors as text (`.x&` under `.a .b` is `.x.a .b`,
+  and no `:is()`), and `unitMode: 'loose'` keeps the unit of `2em / 1em`. With
+  them Semantic UI looks as it does with Less 4, except attached steps and ribbons on
+  images, where Less 4 wrote a `calc()` browsers drop. Ant Design and NG-ZORRO look
+  close to it; see the known issues.
+- `.x&` warns in the other modes when it lands on another element than in Less 4.
+- `10px * 8px` is written as `80px`, as in Less 4, with a warning. It was a `calc()`
+  browsers ignore.
+- A whole library can be imported inside a rule or `& { }`:
+  `.scope { @import "bootstrap"; }`.
+- `@import (reference)` of a library runs its root mixin calls and loops, so
+  `:extend()` reaches the rules they write.
+- A CSS `@import` a mixin writes is placed before every rule, where browsers load it.
+  Semantic UI's fonts did not load.
+- A rule in a root `& { }` is written without the `&`, which lost its `html` rules.
+- `@keyframes` and `@font-face` inside a rule are written outside it, where browsers
+  read them.
+- `:extend()` in a rule whose `when` is false does nothing.
+- `font: 14px/1 a` keeps its slash with `math: 'always'`.
+- A mixin, class or id name that is only a dash or starts with a digit gives an error
+  that says so, at the name.
+- With `collapseNesting`, a rule has the priority and order it has in nested output:
+  `.b.k { .p {} } #x:extend(.b all) {}` prints `:is(.b.k, #x.k) .p`. What is written
+  before `&` stays first: `.disabled&` in `.select { .box { … } }` prints
+  `.disabled:is(.select .box)`.
+- Math gives the same answer wherever it is written. `2-@a`, `-@a` and `-(@a + 1px)`
+  compute without spaces, and a minus on a word or a quoted string is an error, as in
+  Less 4.10.
+- Both sides of a comparison compute, in guards and in `if()`, whatever `math` is set to:
+  `if((@w / 2) > 5px, …)` and `when (@w / 2 > 5px)` pick the same branch. Two slash values
+  compare as written, so `2/4 = 1/2` is false.
+- An argument that only takes a number computes: `percentage(1/2 + 1)` is `150%`.
+- Parentheses around a variable that holds a division divide it: with `@half: 10px/2`,
+  `(@half)` is `5px`.
+- `--x: @bg` warns that `@bg` is text there, and to write `@{bg}`.
+- A file that imports another and overrides its variable keeps the override.
 - `@import` takes `layer()` and `supports()`, before a media query:
   `@import "a" layer(base) supports(display: grid) screen;`.
 - `@compose` takes the options of `@import`, such as `@compose (reference) "a"`, and
@@ -41,7 +86,7 @@ what is intentionally not carried over from Less 4.
 - `result.imports` lists the files the render read: imports, modules, `@plugin` scripts,
   and the files of `data-uri()` and `image-size()`.
 - Plugins are installed also when the stylesheet does not parse or an option is rejected,
-  so `less-loader` shows the error. The message for `javascriptEnabled` says what to do.
+  so `less-loader` shows the error.
 - An error keeps its `line`, `column`, `filename` and `message` when a build tool
   compiles in a worker thread, so Vite 7 and 8 show where the error is.
 - Documents `@expose`: change variables while the page runs, with no compiler in the
@@ -60,11 +105,15 @@ what is intentionally not carried over from Less 4.
   `-sm=`. It writes any output file name, reads `NO_COLOR`, exits 1 with no input,
   and names source-map sources relative to the map.
 
-#### Known issue
+#### Known issues
 
-- `:extend()` of a rule that a mixin call or loop writes, in a file imported with
-  `(reference)`, does nothing and gives no message. Bootstrap 3's `.col-md-6` is one.
-  Rules written directly in the file can be extended.
+- `:extend()` can't reach a rule whose whole selector list comes from one variable, as in
+  `@list: ~".a, .b"; @{list} { … }`, and gives no message. Bootstrap 3 writes the padding
+  and float of its grid columns this way, so extending `.col-md-6` gets only the width.
+  Call `.make-md-column(6)` instead.
+- With the two settings above, Ant Design 4 differs from Less 4 in three places: tooltips
+  and popovers have no arrow, as it writes `--x: @bg`; a borderless number input keeps its
+  border; and the loading skeleton is slightly lighter.
 
 
 ### v5.0.0-alpha.22 (2026-12-22)

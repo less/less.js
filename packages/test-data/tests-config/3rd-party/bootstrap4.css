@@ -4545,8 +4545,7 @@ button.close {
 .bs-tooltip-auto[x-placement^="top"] .arrow {
   bottom: 0;
 }
-.bs-tooltip-top .arrow::before,
-.bs-tooltip-auto[x-placement^="top"] .arrow::before {
+:is(.bs-tooltip-top .arrow, .bs-tooltip-auto[x-placement^="top"] .arrow)::before {
   top: 0;
   border-width: 0.4rem 0.4rem 0;
   border-top-color: #000;
@@ -4561,8 +4560,7 @@ button.close {
   width: 0.4rem;
   height: 0.8rem;
 }
-.bs-tooltip-right .arrow::before,
-.bs-tooltip-auto[x-placement^="right"] .arrow::before {
+:is(.bs-tooltip-right .arrow, .bs-tooltip-auto[x-placement^="right"] .arrow)::before {
   right: 0;
   border-width: 0.4rem 0.4rem 0.4rem 0;
   border-right-color: #000;
@@ -4575,8 +4573,7 @@ button.close {
 .bs-tooltip-auto[x-placement^="bottom"] .arrow {
   top: 0;
 }
-.bs-tooltip-bottom .arrow::before,
-.bs-tooltip-auto[x-placement^="bottom"] .arrow::before {
+:is(.bs-tooltip-bottom .arrow, .bs-tooltip-auto[x-placement^="bottom"] .arrow)::before {
   bottom: 0;
   border-width: 0 0.4rem 0.4rem;
   border-bottom-color: #000;
@@ -4591,8 +4588,7 @@ button.close {
   width: 0.4rem;
   height: 0.8rem;
 }
-.bs-tooltip-left .arrow::before,
-.bs-tooltip-auto[x-placement^="left"] .arrow::before {
+:is(.bs-tooltip-left .arrow, .bs-tooltip-auto[x-placement^="left"] .arrow)::before {
   left: 0;
   border-width: 0.4rem 0 0.4rem 0.4rem;
   border-left-color: #000;
@@ -4858,11 +4854,8 @@ button.close {
   transform: translateX(0);
 }
 @supports (transform-style: preserve-3d) {
-  .carousel-fade .carousel-item-next,
-  .carousel-fade .carousel-item-prev,
-  .carousel-fade .carousel-item.active,
-  .carousel-fade .active.carousel-item-left,
-  .carousel-fade .active.carousel-item-prev {
+  .carousel-fade :is(.carousel-item-next, .carousel-item-prev),
+  .carousel-fade :is(.carousel-item.active, .active.carousel-item-left, .active.carousel-item-prev) {
     transform: translate3d(0, 0, 0);
   }
 }

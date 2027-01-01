@@ -99,7 +99,7 @@ const expectedFailureFixtures = new Map([
     ['tests-unit/permissive-parse/permissive-parse.less', 'intended v5 divergence: a bare `@var` in an at-rule prelude is rejected; write `@{var}` (jess ledger P7)'],
     ['tests-unit/media/media.less', 'golden lags v5: escaped `~"2/1"` prints as written (`2/1`); parenthesized math in a media feature computes (`61px`), as in tests-config/math/*/media-math.css; a mixin-placed nested @media is indented (jess ledger F10)'],
     ['tests-unit/at-rule-variable-deprecated/at-rule-variable-deprecated.less', 'bare @variable references in at-rule structural positions are rejected in Less 5 alpha (jess ledger P7)'],
-    ['tests-config/math-always/no-sm-operations.less', 'intended v5 divergence: the digit-led variable name `@3` is rejected (owner 2026-10-09: not an at-keyword, CSS Syntax 3 4.3.1)'],
+    ['tests-config/math-always/no-sm-operations.less', 'intended v5 divergence: the `./` division operator was removed, so `16px ./ 2` is a parse error'],
     ['tests-config/math-parens-division/new-division.less', 'intended v5 divergence: the `./` division operator was removed, so `c: 2px ./ 2` is a parse error'],
     ['tests-config/math-parens-division/mixins-args.less', 'golden lags v5: a slash is written spaced (`2px / 5px`, jess ledger P33); `extract()` counts the argument `and again` as one item (awaiting owner, jess#351)'],
     ['tests-config/math-strict/mixins-args.less', 'golden lags v5: a slash is written spaced (`2px / 5px`, jess ledger P33); `extract()` counts the argument `and again` as one item (awaiting owner, jess#351)'],
@@ -112,7 +112,7 @@ const expectedFailureDiagnosticCodes = new Map([
     ['tests-unit/urls/urls.less', 'import/not-found'],
     ['tests-unit/permissive-parse/permissive-parse.less', 'parse/unsupported-bare-variable-interpolation'],
     ['tests-unit/at-rule-variable-deprecated/at-rule-variable-deprecated.less', 'parse/unsupported-bare-variable-interpolation'],
-    ['tests-config/math-always/no-sm-operations.less', 'parse/unsupported-variable-name'],
+    ['tests-config/math-always/no-sm-operations.less', 'parse/syntax-error'],
     ['tests-config/math-parens-division/new-division.less', 'parse/syntax-error']
 ]);
 

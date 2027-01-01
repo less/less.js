@@ -30,8 +30,6 @@ const plugins = [];
 
 const unsupportedOptions = new Map([
   ['--clean-css', 'use --compress'],
-  ['--js', 'inline JavaScript was removed; load a JavaScript module with @use'],
-  ['--no-js', 'inline JavaScript was removed'],
   ['--relative-urls', 'use --rewrite-urls=all'],
   ['--ie-compat', 'it has no effect in Less 5'],
   ['--insecure', 'remote imports always verify the certificate'],
@@ -305,6 +303,10 @@ function parseArgs() {
     const unitModeMatch = arg.match(/^--unit-mode=(.+)$/);
     if (unitModeMatch) {
       options.unitMode = unitModeMatch[1];
+      continue;
+    }
+    if (arg === '--js' || arg === '--no-js') {
+      options.javascriptEnabled = arg === '--js';
       continue;
     }
     const moduleModeMatch = arg.match(/^--module-mode=(.+)$/);

@@ -3,8 +3,7 @@
   container-type: inline-size;
 }
 @container (max-width: 350px) {
-  .widget.discoverresults .cite .wdr-authors,
-  .widget.repositoriesresults .cite .wdr-authors {
+  :is(.widget.discoverresults, .widget.repositoriesresults) .cite .wdr-authors {
     display: none;
   }
 }

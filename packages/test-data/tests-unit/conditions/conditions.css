@@ -1,0 +1,159 @@
+.plain {
+  guard: matches;
+}
+.plain {
+  if: matches;
+}
+.value-first {
+  guard: matches;
+}
+.value-first {
+  if: matches;
+}
+.value-first-differs {
+  if: no;
+}
+.value-second {
+  guard: matches;
+}
+.value-second {
+  if: matches;
+}
+.outer {
+  guard: matches;
+}
+.outer {
+  if: matches;
+}
+.outer-value-first {
+  guard: matches;
+}
+.outer-value-first {
+  if: matches;
+}
+.greater {
+  guard: matches;
+}
+.greater {
+  if: matches;
+}
+.at-least {
+  if: no;
+}
+.math {
+  guard: matches;
+}
+.math {
+  if: matches;
+}
+.math-group {
+  guard: matches;
+}
+.math-group {
+  if: matches;
+}
+.division {
+  guard: matches;
+}
+.division {
+  if: matches;
+}
+.division-outer {
+  guard: matches;
+}
+.division-outer {
+  if: matches;
+}
+.slash {
+  guard: matches;
+}
+.slash {
+  if: matches;
+}
+.slash-outer {
+  guard: matches;
+}
+.slash-outer {
+  if: matches;
+}
+.variable {
+  guard: matches;
+}
+.variable {
+  if: matches;
+}
+.variable-outer {
+  guard: matches;
+}
+.variable-outer {
+  if: matches;
+}
+.variable-slash {
+  guard: matches;
+}
+.variable-slash {
+  if: matches;
+}
+.variable-slash-outer {
+  guard: matches;
+}
+.variable-slash-outer {
+  if: matches;
+}
+.variable-same {
+  guard: matches;
+}
+.variable-same {
+  if: matches;
+}
+.color {
+  guard: matches;
+}
+.color {
+  if: matches;
+}
+.bare {
+  guard: matches;
+}
+.bare {
+  if: matches;
+}
+.bare-false {
+  if: no;
+}
+.and {
+  guard: matches;
+}
+.and {
+  if: matches;
+}
+.and-false {
+  if: no;
+}
+.or {
+  guard: matches;
+}
+.or {
+  if: matches;
+}
+.not {
+  if: no;
+}
+.not-false {
+  guard: matches;
+}
+.not-false {
+  if: matches;
+}
+.function {
+  guard: matches;
+}
+.function {
+  if: matches;
+}
+.compared {
+  same: yes;
+  different: no;
+  variable: yes;
+  boolean: true;
+}

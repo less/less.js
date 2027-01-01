@@ -50,3 +50,8 @@
 .test-rule-false-negatives {
   a: ~"(";
 }
+
+.negated-variables {
+  @minus: -1px;
+  number: -@minus;
+}

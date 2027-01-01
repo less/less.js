@@ -23,7 +23,7 @@
   result: 10px / 2;
 }
 .test-op-operands {
-  result: calc(15px * 10px);
+  result: 150px;
 }
 .test-math-context {
   add: 15;

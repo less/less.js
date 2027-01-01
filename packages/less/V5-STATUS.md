@@ -22,11 +22,14 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
 | Variables, mixins (guards, named args), operations, functions | ✅ | ✅ | The Less builtin function library is ported. |
-| `:extend` | ✅ | ✅ | Not yet for a rule that a mixin call or loop writes in a file imported with `(reference)`. |
+| `:extend` | ✅ | ✅ | Not yet for a rule whose whole selector list comes from one variable: `@{list} { … }`. |
 | Nested-rule output | ➖ | ✅ | Less 4 always flattened; Less 5 **preserves** authored nesting by default. |
-| `collapseNesting` (flatten instead) | ➖ | ✅ | `false` (default) / `'native'` (specificity-faithful) / `'compact'`. |
+| `collapseNesting` (flatten instead) | ➖ | ✅ | `false` (default) / `'native'` (matches nested output) / `'compact'` / `'concat'` (joins selectors as text, as Less 4 did). |
 | `@media` query merging | ✅ | ❌ | Less 5 emits nested `@media` instead of rewriting to `@media (a) and (b)`. Browsers have nested `@media` far longer than native *selector* nesting, so nested output is safe — and merging can blow up combinatorially (each nested query multiplies out). |
-| Inline JavaScript (backticks) | ✅ | ❌ | Removed. Use `@use` with a JavaScript module. |
+| Inline JavaScript (backticks) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. Off unless `javascriptEnabled: true`, and needs `@jesscss/plugin-js` installed next to `less`. It runs with no access to files, environment variables, the network or other modules. Use `@use` with a JavaScript module instead. |
+| Variable names that start with a digit (`@14px`) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. |
+| A combinator at the end of a selector (`table > { thead {} }`) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. |
+| `@name` in a custom property (`--x: @bg`) | ✅ | ❌ | It is text, as any other value there, with a warning. Write `--x: @{bg}`. |
 | IE `progid:` / `filter` hacks | ✅ | ❌ | Removed. |
 
 ## Options (`less.render` API)
@@ -35,7 +38,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | --- | :---: | :---: | --- |
 | `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). Any other value is an error, as for the other mode options and `rewriteUrls`. |
 | `moduleMode` | ➖ | ✅ | `auto` (default) / `modern`. `modern` puts every file in modern mode, where Less functions are imported with `@use`. |
-| `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` / `preserve` (default) / `strict`. |
+| `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` (as Less 4) / `preserve` (default) / `strict`. |
 | `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Old names: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. The first two warn; `relativeUrls` does not, because `less-loader` sets it. An explicit `math`, `unitMode` or `rewriteUrls` wins. |
 | `dumpLineNumbers` / `strictImports` / `ieCompat` / `insecure` | ✅ | ✅ | Accepted with a deprecation warning, and no effect. |
 | `paths` | ✅ | ✅ | A relative path, like a relative `filename`, is resolved from the working directory; a path is then also looked for beside the importing file. |
@@ -49,7 +52,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | URL rewriting (`rewriteUrls` / `rootpath` / `urlArgs`) | ✅ | ✅ | Rewrites `url(...)` references. |
 | `globalVars` / `modifyVars` / `banner` | ✅ | ✅ | `globalVars` and `banner` go before the entry file, `modifyVars` after it. Error positions count from the file as written; an error inside the added text says so. `lessc` takes them as `--global-var=NAME=VALUE` / `--modify-var=NAME=VALUE`. Supported in Node with no warning. In the browser only the development build has `globalVars` / `modifyVars`, and using them warns (see *Browser build*). |
 | `processImports` | ✅ | ✅ | `false` drops Less `@import` rules instead of processing them; a plain CSS import (`.css`) stays as written. |
-| `javascriptEnabled` | ✅ | ❌ | Inline JavaScript was removed. Load a JavaScript module with `@use`, and remove the option. |
+| `javascriptEnabled` | ✅ | ✅ | Turns on inline JavaScript, which is deprecated. `lessc` takes it as `--js`. |
 
 ## Plugins (`@plugin`)
 

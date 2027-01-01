@@ -8,16 +8,12 @@ import less from '../lib/index.js';
 
 const testDataRoot = path.resolve(packageRoot(), '..', 'test-data', 'tests-unit');
 
-// Options that must reject (assertUnsupportedApiOptionsReject) and the key
-// options that must work (assertOutputApiOptionsSupported). V5-STATUS.md is kept
-// honest against these: assertStatusDocInSync asserts each supported option is
-// documented under "Implemented" and each rejected one under "Intentionally
-// not", so a support change that doesn't update the public status page — or that
-// files an option under the wrong heading — fails the suite.
-const REJECTED_OPTIONS = ['javascriptEnabled'];
+// The key options that must work (assertOutputApiOptionsSupported).
+// assertStatusDocInSync asserts V5-STATUS.md documents each as supported, so a
+// support change that doesn't update the public status page fails the suite.
 const SUPPORTED_OPTIONS = [
     'collapseNesting', 'sourceMap', 'compress', 'rewriteUrls', 'urlArgs', 'rootpath', 'unitMode', 'math',
-    'globalVars', 'modifyVars', 'processImports', 'moduleMode', 'paths', 'lint', 'allowRemoteImports',
+    'globalVars', 'modifyVars', 'processImports', 'moduleMode', 'javascriptEnabled', 'paths', 'lint', 'allowRemoteImports',
     'strictMath', 'strictUnits', 'relativeUrls', 'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure'
 ];
 
@@ -180,27 +176,11 @@ async function assertStatusDocInSync() {
         assert.ok(documentedAs(option, '✅'),
             `V5-STATUS.md must show '${option}' as ✅ supported (public status drifted from the wrapper)`);
     }
-    for (const option of REJECTED_OPTIONS) {
-        assert.ok(documentedAs(option, '❌'),
-            `V5-STATUS.md must show '${option}' as ❌ not supported (public status drifted from the wrapper)`);
-    }
 }
 
 async function assertUnsupportedApiOptionsReject() {
-    for (const option of REJECTED_OPTIONS) {
-        await assert.rejects(
-            less.render('.x { color: red; }\n', { [option]: true }),
-            error => {
-                assert.match(error.message, /not supported/);
-                assert.match(error.message, new RegExp(option));
-                return true;
-            },
-            `${option} must reject instead of silently no-oping`
-        );
-    }
-
     // less-loader reads what its plugin set up also when the render is rejected.
-    for (const options of [{ javascriptEnabled: true }, { math: 'none' }, { rewriteUrls: 'none' }, { banner: 1 }, { modifyVars: { a: null } }]) {
+    for (const options of [{ math: 'none' }, { rewriteUrls: 'none' }, { banner: 1 }, { modifyVars: { a: null } }]) {
         let installs = 0;
         await assert.rejects(less.render('', { ...options, plugins: [{ install: () => { installs++; } }] }), new RegExp(Object.keys(options)[0]));
         assert.equal(installs, 1, `${Object.keys(options)[0]}: plugins are installed once`);
@@ -271,6 +251,28 @@ async function assertInjectedVariablesSupported() {
             assert.equal(error.line, 3);
             assert.equal(error.column, 10);
             assert.equal(error.jessErrors?.[0]?.note, undefined);
+            return true;
+        }
+    );
+
+    // A syntax error is at the line it is on, not at the rule around it.
+    for (const added of [{}, { banner: '/* one */\n/* two */', globalVars: { a: '1' } }]) {
+        await assert.rejects(
+            less.render('.a {\n  color: red;\n  width 10px;\n  height: 1px;\n}\n', { filename: 'missing-colon.less', ...added }),
+            error => {
+                assert.equal(error.type, 'parse');
+                assert.equal(error.line, 3);
+                assert.equal(error.column, 3);
+                return true;
+            }
+        );
+    }
+
+    // `-@name` is math, so a word is an error, never text that `var()` could read as `--gap`.
+    await assert.rejects(
+        less.render('@name: gap;\n@prefixed: -@name;\n.a { width: var(-@prefixed); }\n', { filename: 'negated-word.less' }),
+        error => {
+            assert.equal(error.line, 3);
             return true;
         }
     );

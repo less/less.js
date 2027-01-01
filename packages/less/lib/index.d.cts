@@ -16,15 +16,20 @@ export interface LessRenderOptions {
   /**
    * How to flatten authored nesting. Less 5 keeps it by default (`false`).
    * `'native'` flattens as CSS nesting does, wrapping a parent list in `:is()`;
-   * `'compact'` also folds descendant selectors into one `:is()`. `true` is a
-   * deprecated alias for `'native'`.
+   * `'compact'` also folds descendant selectors into one `:is()`; `'concat'` joins
+   * selectors as text, as Less 4 did. `true` is a deprecated alias for `'native'`.
    */
-  collapseNesting?: boolean | 'native' | 'compact';
+  collapseNesting?: boolean | 'native' | 'compact' | 'concat';
   /**
    * Whether Less functions need importing: `'auto'` (default) decides per file,
    * `'modern'` puts every file in modern mode (`@use "#less"`).
    */
   moduleMode?: 'auto' | 'modern';
+  /**
+   * Run inline JavaScript in backticks. Off by default, and needs `@jesscss/plugin-js`.
+   * @deprecated Load a JavaScript module with `@use` instead.
+   */
+  javascriptEnabled?: boolean;
   /** Minified output. */
   compress?: boolean;
   /** Report errors and warnings only: `css` is empty. */

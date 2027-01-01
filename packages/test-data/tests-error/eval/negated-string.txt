@@ -1,0 +1,4 @@
+OperationError: Operation on an invalid type in {path}negated-string.less on line 3, column 3:
+2 .a {
+3   width: calc(1px + -@name);
+4 }

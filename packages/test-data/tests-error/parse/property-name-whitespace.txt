@@ -1,0 +1,4 @@
+ParseError: Unrecognised input in {path}property-name-whitespace.less on line 2, column 14:
+1 .for-each {
+2     me is not: a loop;
+3 }

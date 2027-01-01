@@ -38,12 +38,13 @@ class Negative extends Node {
         if (value instanceof Dimension && /** @type {number} */ (value.value) < 0) {
             return new Dimension(-(/** @type {number} */ (value.value)), value.unit);
         }
-        if (value instanceof Negative && value.value instanceof Dimension) {
+        if (value instanceof Negative && (value.value instanceof Dimension || value.value instanceof Keyword)) {
             return value.value;
         }
 
-        // As when math is on: a word or a string has no negative. An escaped string is written as it is.
-        if (value instanceof Keyword || (value instanceof Quoted && !value.escaped)) {
+        // As when math is on: a word or a string has no negative. An escaped string is written as it is,
+        // and `-infinity` is CSS's own word in calc(), where `-pi` and `-e` are not.
+        if ((value instanceof Keyword && !/^infinity$/i.test(/** @type {string} */ (value.value))) || (value instanceof Quoted && !value.escaped)) {
             throw { type: 'Operation', message: 'Operation on an invalid type' };
         }
         return new Negative(value);

@@ -33,4 +33,5 @@
   twice: calc(100% + (1px * 2));
   parens: calc(100% + 1px);
   var: calc(100% + -var(--x));
+  infinity: calc(1px * -infinity);
 }

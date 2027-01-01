@@ -26,7 +26,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Nested-rule output | ➖ | ✅ | Less 4 always flattened; Less 5 **preserves** authored nesting by default. |
 | `collapseNesting` (flatten instead) | ➖ | ✅ | `false` (default) / `'native'` (matches nested output) / `'compact'` / `'concat'` (joins selectors as text, as Less 4 did). |
 | `@media` query merging | ✅ | ❌ | Less 5 emits nested `@media` instead of rewriting to `@media (a) and (b)`. Browsers have nested `@media` far longer than native *selector* nesting, so nested output is safe — and merging can blow up combinatorially (each nested query multiplies out). |
-| Inline JavaScript (backticks) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. Off unless `javascriptEnabled: true`, and needs `@jesscss/plugin-js` installed next to `less`. It runs with no access to files, environment variables, the network or other modules. Use `@use` with a JavaScript module instead. |
+| Inline JavaScript (backticks) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. Off unless `javascriptEnabled: true`, and needs `@jesscss/plugin-js` installed next to `less`. It cannot read your files, environment variables or the network. It can load JavaScript from a `node_modules` folder. Use `@use` with a JavaScript module instead. |
 | Variable names that start with a digit (`@14px`) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. |
 | A combinator at the end of a selector (`table > { thead {} }`) | ✅ | ✅ | Deprecated, with a warning, and removed in a future version. |
 | `@name` in a custom property (`--x: @bg`) | ✅ | ❌ | It is text, as any other value there, with a warning. Write `--x: @{bg}`. |
@@ -36,7 +36,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
-| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). Any other value is an error, as for the other mode options and `rewriteUrls`. |
+| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). With the default, math next to a `/` stays as written unless it is in parentheses: `@s*1.2/1.5` is `12px * 1.2 / 1.5`, which browsers ignore; write `(@s*1.2)/1.5`. Any other value is an error, as for the other mode options and `rewriteUrls`. |
 | `moduleMode` | ➖ | ✅ | `auto` (default) / `modern`. `modern` puts every file in modern mode, where Less functions are imported with `@use`. |
 | `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` (as Less 4) / `preserve` (default) / `strict`. |
 | `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Old names: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. The first two warn; `relativeUrls` does not, because `less-loader` sets it. An explicit `math`, `unitMode` or `rewriteUrls` wins. |

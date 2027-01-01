@@ -12,8 +12,8 @@ what is intentionally not carried over from Less 4.
 - Ant Design 3 and 4, NG-ZORRO, View Design and Semantic UI compile. Three things they
   use are supported again, each with a warning that it is deprecated and will be removed
   in a future version: inline JavaScript in backticks (`javascriptEnabled: true` or
-  `lessc --js`, with `@jesscss/plugin-js` installed; it cannot reach files, environment
-  variables or the network), variable names that start with a digit (`@14px`), and a
+  `lessc --js`, with `@jesscss/plugin-js` installed; it cannot read your files, environment
+  variables or the network, only load JavaScript from a `node_modules` folder), variable names that start with a digit (`@14px`), and a
   combinator at the end of a selector.
 - A mixin call uses the nearest scope that has a matching mixin. Importing Bootstrap 3
   wrote 20 MB of CSS. A nested rule or mixin now hides one of its name further out.
@@ -36,15 +36,16 @@ what is intentionally not carried over from Less 4.
 - `@keyframes` and `@font-face` inside a rule are written outside it, where browsers
   read them.
 - `:extend()` in a rule whose `when` is false does nothing.
-- `font: 14px/1 a` keeps its slash with `math: 'always'`.
+- `font: 14px/1 a` keeps its slash with `math: 'always'`. With the default, math next to a
+  `/` stays as written: `@s*1.2/1.5` is `12px * 1.2 / 1.5`, where Less 4 wrote
+  `14.4px/1.5`. Write `(@s*1.2)/1.5`.
 - A mixin, class or id name that is only a dash or starts with a digit gives an error
   that says so, at the name.
 - With `collapseNesting`, a rule has the priority and order it has in nested output:
   `.b.k { .p {} } #x:extend(.b all) {}` prints `:is(.b.k, #x.k) .p`. What is written
   before `&` stays first: `.disabled&` in `.select { .box { … } }` prints
   `.disabled:is(.select .box)`.
-- Math gives the same answer wherever it is written. `2-@a`, `-@a` and `-(@a + 1px)`
-  compute without spaces, and a minus on a word or a quoted string is an error, as in
+- `2-@a`, `-@a` and `-(@a + 1px)` compute without spaces, wherever they are written, and a minus on a word or a quoted string is an error, as in
   Less 4.10.
 - Both sides of a comparison compute, in guards and in `if()`, whatever `math` is set to:
   `if((@w / 2) > 5px, …)` and `when (@w / 2 > 5px)` pick the same branch. Two slash values

@@ -43,8 +43,8 @@ function stableStringify(value, seen = new WeakSet()) {
  * `collapseNesting` accepts `false` (keep authored nesting — the v5 default),
  * `'native'` (CSS Nesting desugaring: parent wrapped in `:is()`, child selector
  * lists distributed, specificity-faithful), `'compact'` (like `'native'` but
- * also folds same-combinator descendant runs into one `:is()`), or the
- * deprecated boolean `true` (alias for `'native'`). Anything else is rejected.
+ * also folds same-combinator descendant runs into one `:is()`), `'concat'` (joins
+ * selectors as text, as Less 4 did), or the deprecated boolean `true` (alias for `'native'`). Anything else is rejected.
  * @param {unknown} value
  * @returns {boolean|'native'|'compact'|'concat'}
  */

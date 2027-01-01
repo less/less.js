@@ -73,6 +73,9 @@
   format-string: %("hello %s", "world");
   format-multiple: %("hello %s %d", "earth", 2);
   format-url-encode: %("red is %A", #ff0000);
+  format-url-encode-multiple: %("%S and %S", "é", "b");
+  format-percent-in-argument: %("%s of %s", "50%d", "100%%");
+  format-escaped-percent: %("%d%% is not %%d", 5);
   format-single-quoted: %('hello %s', "single world");
   format-escaped-string: %(~"hello %s", "escaped world");
   format-color-as-string: %("%s", #123);

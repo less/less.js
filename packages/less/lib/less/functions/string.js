@@ -23,17 +23,20 @@ export default {
     },
     '%': function (string /* arg, arg, ... */) {
         const args = Array.prototype.slice.call(arguments, 1);
-        let result = string.value;
-
-        for (let i = 0; i < args.length; i++) {
-            /* jshint loopfunc:true */
-            result = result.replace(/%[sda]/i, token => {
-                const value = ((args[i].type === 'Quoted') &&
-                    token.match(/s/i)) ? args[i].value : args[i].toCSS();
-                return token.match(/[A-Z]$/) ? encodeURIComponent(value) : value;
-            });
-        }
-        result = result.replace(/%%/g, '%');
+        let i = 0;
+        // Read the format string once, so that a `%` in an inserted value is never
+        // mistaken for a placeholder.
+        const result = string.value.replace(/%[sda%]/gi, token => {
+            if (token === '%%') {
+                return '%';
+            }
+            if (i >= args.length) {
+                return token;
+            }
+            const arg = args[i++];
+            const value = (arg.type === 'Quoted' && /s/i.test(token)) ? arg.value : arg.toCSS();
+            return /[A-Z]$/.test(token) ? encodeURIComponent(value) : value;
+        });
         return new Quoted(string.quote || '', result, string.escaped);
     }
 };

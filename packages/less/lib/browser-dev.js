@@ -76,7 +76,7 @@ function warnDevOnly() {
  * Loads what `sheet` imports from its server: a Less 4 file manager, as the
  * browser build of Less 4 had. Paths are URL paths on the sheet's origin.
  * @param {URL} sheet
- * @param {Map<string, string>} [loaded] takes each file's text by its URL
+ * @param {Map<string, string|null>} [loaded] takes each file's text by its URL, null for one that is not there
  */
 const pageFiles = (sheet, loaded) => ({
   supports: () => true,
@@ -90,6 +90,7 @@ const pageFiles = (sheet, loaded) => ({
     for (const base of [directory, ...paths].map((dir) => `${dir}/`.replace(/\/+$/, '/'))) {
       for (const candidate of names) {
         const url = new URL(candidate, new URL(base, sheet));
+        loaded?.set(url.href, null);
         const response = await fetch(url.href);
         if (response.ok) {
           const contents = await response.text();
@@ -123,16 +124,17 @@ function render(input, options, callback) {
     callback = options;
     options = {};
   }
-  options = options || {};
+  const loaded = loads.get(options);
+  options = { ...pageOptions, ...options };
   if (hasVars(options.modifyVars) || hasVars(options.globalVars)) {
     warnDevOnly();
   }
   const promise = (async () => {
-    const page = typeof location === 'undefined' ? undefined : location.href;
+    const page = hasDocument ? document.baseURI ?? location.href : undefined;
     const sheet = page && new URL(options.filename ?? '', page);
     const { functions, ...rest } = options;
     const plugins = [
-      ...(sheet ? [{ install: (_less, manager) => manager.addFileManager(pageFiles(sheet, loads.get(options))) }] : []),
+      ...(sheet ? [{ install: (_less, manager) => manager.addFileManager(pageFiles(sheet, loaded)) }] : []),
       ...(functions ? [{ install: (_less, _manager, registry) => registry.addMultiple(functions) }] : []),
       ...(options.plugins ?? [])
     ];
@@ -188,7 +190,7 @@ const pageOptions = {
   ...(hasDocument ? dataOptions(document.currentScript) : {})
 };
 if (typeof window !== 'undefined' && window.LESS_PLUGINS) {
-  pageOptions.plugins = [...(pageOptions.plugins ?? []), ...window.LESS_PLUGINS];
+  pageOptions.plugins = (pageOptions.plugins ?? []).concat(window.LESS_PLUGINS);
 }
 
 /** Each page Less sheet → the `<style>` holding its CSS, so a recompile replaces it. */
@@ -197,26 +199,39 @@ const outputs = new Map();
 /** The vars of the last `modifyVars()` / `refresh(reload, vars)`; each call replaces them. */
 let currentVars;
 
-/** Bumped by each `refresh`; only the newest refresh writes its CSS. */
+/** Bumped by each `refresh`. */
 let generation = 0;
 
-/** Each page sheet → the text of every file it was compiled from, by URL, which `watch()` compares. */
+/** Each page sheet → the newest refresh that finished with it: an older one finishing later changes nothing. */
+const settled = new WeakMap();
+
+/** @param {Element} sheet @param {number} current whether this refresh is still the newest to finish with `sheet` */
+function settle(sheet, current) {
+  if (settled.get(sheet) > current) {
+    return false;
+  }
+  settled.set(sheet, current);
+  return true;
+}
+
+/** Each page sheet → the text of every file it asked for, by URL, null for a missing one, which `watch()` compares. */
 const sources = new Map();
 
-const SHEETS = 'link[rel="stylesheet/less"][href], style[type="text/less"]';
+const LINKS = 'link[rel="stylesheet/less"][href], link[rel~="stylesheet"][type="text/less"][href], link[rel~="stylesheet"][type="text/x-less"][href]';
+const SHEETS = `${LINKS}, style[type="text/less"], style[type="text/x-less"]`;
 const nameOf = (sheet) => (sheet.tagName === 'LINK' ? sheet.href : String(window.location.href).replace(/#.*$/, ''));
 
 /** Each page sheet → the box that shows its error. */
 const errorBoxes = new Map();
 
 /**
- * Report a sheet's error the way `errorReporting` says: in the page (the default),
- * in the console only, or to a function.
+ * Report a sheet's error the way `errorReporting` says: in the page (the default,
+ * unless `env` is `production`), in the console only, or to a function.
  * @param {Element} sheet
  * @param {Error & { type?: string, filename?: string, line?: number, column?: number, extract?: string[], fix?: string }} error
  */
 function showError(sheet, error) {
-  const how = pageOptions.errorReporting;
+  const how = pageOptions.errorReporting ?? (pageOptions.env === 'production' ? 'console' : 'html');
   if (typeof how === 'function') {
     how('add', error, nameOf(sheet));
     return;
@@ -271,7 +286,10 @@ async function compileSheet(sheet, current, modifyVars) {
   loads.set(options, loaded);
   sources.set(sheet, loaded);
   if (isLink) {
-    const response = await fetch(filename);
+    loaded.set(filename, null);
+    const response = await fetch(filename).catch((error) => {
+      throw new Error(`could not load ${filename}: ${error.message}`);
+    });
     if (!response.ok) {
       throw new Error(`could not load ${filename}: ${response.status}`);
     }
@@ -285,8 +303,8 @@ async function compileSheet(sheet, current, modifyVars) {
     options.modifyVars = modifyVars;
   }
   const { css } = await render(input, options);
-  if (current !== generation) {
-    return; // a newer refresh started; an older one finishing later must not overwrite it
+  if (!settle(sheet, current)) {
+    return;
   }
   let style = outputs.get(sheet);
   if (!style) {
@@ -308,8 +326,8 @@ async function compileSheet(sheet, current, modifyVars) {
  * when given, replaces the current vars (merged over `window.less.modifyVars`);
  * every refresh, the page-load one included, compiles with them. One sheet's
  * error does not stop the others: each is reported, and the Promise rejects with
- * the first once all are done. When calls overlap, only the newest one's CSS is
- * written.
+ * the first once all are done. When calls overlap, an older one that finishes
+ * after a newer one changes nothing.
  * @param {boolean} [_reload]
  * @param {Record<string, string|number>} [modifyVars]
  */
@@ -323,12 +341,21 @@ async function refresh(_reload, modifyVars) {
   const current = ++generation;
   const startTime = new Date();
   const sheets = [...document.querySelectorAll(SHEETS)];
+  // Forget a sheet that left the page.
+  for (const sheet of [...sources.keys()].filter((known) => !sheets.includes(known))) {
+    errorBoxes.get(sheet)?.remove();
+    errorBoxes.delete(sheet);
+    sources.delete(sheet);
+    outputs.delete(sheet);
+  }
   const results = await Promise.allSettled(sheets.map((sheet) => compileSheet(sheet, current, vars)));
   const failures = [];
   results.forEach(({ status, reason }, i) => {
     if (status === 'rejected') {
       failures.push(reason);
-      showError(sheets[i], reason);
+      if (settle(sheets[i], current)) {
+        showError(sheets[i], reason);
+      }
     }
   });
   if (failures.length) {
@@ -344,34 +371,41 @@ function modifyVars(vars) {
   return refresh(true, vars || {});
 }
 
-/** Whether a file any sheet was compiled from now has other text on the server. */
+/** Whether the page has a sheet not compiled yet, or the server has other text for a file one asked for. */
 async function changedOnServer() {
-  const files = new Map([...sources.values()].flatMap((loaded) => [...loaded]));
-  const checks = await Promise.all([...files].map(async ([url, text]) => {
+  if ([...document.querySelectorAll(SHEETS)].some((sheet) => !sources.has(sheet))) {
+    return true;
+  }
+  const known = [...sources.values()].flatMap((loaded) => [...loaded]);
+  const now = new Map(await Promise.all([...new Set(known.map(([url]) => url))].map(async (url) => {
     try {
       const response = await fetch(url, { cache: 'no-cache' });
-      return response.ok && (await response.text()) !== text;
+      return [url, response.ok ? await response.text() : null];
     } catch {
-      return false; // the server is down; the next check finds it back
+      return [url, undefined]; // the server is down; a later check finds it back
     }
-  }));
-  return checks.includes(true);
+  })));
+  return known.some(([url, text]) => now.get(url) !== undefined && now.get(url) !== text);
 }
 
 let watchTimer;
 
+/** The `watch()` running now: one called again, or stopped, during a check ends the other. */
+let watching;
+
 /** Check the page's Less files every `poll` milliseconds, and recompile when one changed. */
 function watch() {
   less.watchMode = true;
+  const self = watching = {};
   const next = () => {
     watchTimer = setTimeout(async () => {
-      if (await changedOnServer() && less.watchMode) {
+      if (await changedOnServer() && watching === self) {
         await refresh(true).catch(() => {}); // reported per sheet
       }
-      if (less.watchMode) {
+      if (watching === self) {
         next();
       }
-    }, pageOptions.poll ?? 1500);
+    }, pageOptions.poll || 1500);
   };
   clearTimeout(watchTimer);
   next();
@@ -380,25 +414,32 @@ function watch() {
 
 function unwatch() {
   clearTimeout(watchTimer);
+  watching = undefined;
   less.watchMode = false;
   return false;
 }
 
 /** Updates `less.sheets`, the page's Less `<link>`s. `refresh()` finds them itself. */
 async function registerStylesheets() {
-  less.sheets = [...document.querySelectorAll('link[rel="stylesheet/less"][href]')];
+  less.sheets = [...document.querySelectorAll(LINKS)];
 }
+
+/** @param {Record<string, Function>} functions */
+const addFunctions = (functions) => {
+  pageOptions.functions = { ...pageOptions.functions, ...functions };
+};
 
 const less = {
   // For `functions`, which return `new less.tree.Dimension(1, 'px')` or `less.dimension(1, 'px')`.
   ...lessTreeApi(),
   version: versionArray,
   options: pageOptions,
+  functions: { functionRegistry: { add: (name, fn) => addFunctions({ [name]: fn }), addMultiple: addFunctions } },
   sheets: [],
   watchMode: false,
   render,
   refresh,
-  refreshStyles: () => refresh(),
+  refreshStyles: (vars) => refresh(false, vars).catch(() => {}), // reported per sheet
   registerStylesheets,
   modifyVars,
   watch,

@@ -51,10 +51,10 @@ function makePage({ sheets, files = {}, options, readyState = 'loading', dataset
             page.onReady = listener;
         },
         querySelectorAll(selector) {
-            const links = 'link[rel="stylesheet/less"][href]';
-            assert.ok([links, `${links}, style[type="text/less"]`].includes(selector), selector);
-            return head.children.filter((el) =>
-                el.tagName === 'LINK' ? el.rel === 'stylesheet/less' : selector !== links && el.type === 'text/less');
+            const less = (el) => /^text\/(x-)?less$/.test(el.type);
+            return head.children.filter((el) => el.tagName === 'LINK'
+                ? el.rel === 'stylesheet/less' || (el.rel === 'stylesheet' && less(el))
+                : selector.includes('style[') && less(el));
         },
         createElement: element
     };
@@ -153,6 +153,7 @@ link.media = 'print';
 let release;
 page.gate = new Promise((resolve) => { release = resolve; });
 const older = less.modifyVars({ c: 'olive' });
+await new Promise((resolve) => setTimeout(resolve, 0));
 page.gate = undefined;
 await less.modifyVars({ c: 'navy' });
 assert.equal(linkStyle.textContent, linkCss('navy'));
@@ -176,6 +177,7 @@ const ownStyle = own.outputs()[0];
 let releaseGreen;
 own.gate = new Promise((resolve) => { releaseGreen = resolve; });
 const green = own.less.modifyVars({ c: 'green' });
+await new Promise((resolve) => setTimeout(resolve, 0));
 own.gate = undefined;
 await assert.rejects(own.less.modifyVars({ c: '@bad' }), 'the newer, bad call rejects');
 releaseGreen();
@@ -295,6 +297,64 @@ const until = async (test, what) => {
     await waits.less.registerStylesheets();
     await waits.less.refreshStyles();
     assert.equal(waits.outputs()[0].textContent, '.a {\n  a: 1;\n}\n');
+}
+{
+    // watch() finds a file that was missing, a sheet added later, and a file that goes away.
+    const files = { 'http://localhost/m.less': '@import (optional) "late";\n.m { a: 1; }\n' };
+    const found = makePage({ sheets: [linkTo('gone.less'), linkTo('m.less')], files, options: { poll: 5 }, readyState: 'complete', hash: '#!watch' });
+    await assert.rejects(found.less.pageLoadFinished, /could not load http:\/\/localhost\/gone\.less: 404/);
+    assert.equal(found.body.children.length, 1);
+    files['http://localhost/gone.less'] = '.g { a: 1; }\n';
+    await until(() => found.body.children.length === 0 && found.outputs().length === 2, 'the missing sheet compiles once it is there');
+    files['http://localhost/late.less'] = '.late { a: 1; }\n';
+    await until(() => found.outputs().some((el) => /\.late/.test(el.textContent)), 'and a missing optional import is picked up');
+    const added = linkTo('added.less');
+    added.after = (node) => found.head.children.push(node);
+    files['http://localhost/added.less'] = '.added { a: 1; }\n';
+    found.head.children.push(added);
+    await until(() => found.outputs().some((el) => /\.added/.test(el.textContent)), 'an added sheet compiles');
+    delete files['http://localhost/added.less'];
+    await until(() => found.body.children.length === 1, 'a deleted file is an error');
+    found.head.children.splice(found.head.children.indexOf(added), 1);
+    await found.less.refresh();
+    assert.equal(found.body.children.length, 0, 'a sheet that left the page takes its error along');
+    found.less.watch();
+    found.less.watch();
+    found.less.unwatch();
+}
+{
+    // An older call that fails after a newer one is done reports nothing.
+    const files = {
+        'http://localhost/o.less': '@v: "good";\n@import "@{v}";\n',
+        'http://localhost/good.less': '.o { a: 1; }\n', 'http://localhost/slow.less': '.o { a: @nope; }\n'
+    };
+    const late = makePage({ sheets: [linkTo('o.less')], files, readyState: 'complete' });
+    await late.less.pageLoadFinished;
+    let free;
+    late.gate = new Promise((resolve) => { free = resolve; });
+    const old = late.less.modifyVars({ v: '"slow"' });
+    await settle();
+    late.gate = undefined;
+    await late.less.modifyVars({ v: '"good"' });
+    free();
+    await assert.rejects(old);
+    assert.equal(late.body.children.length, 0, 'its error is not shown');
+}
+{
+    // less.render() takes the page's options; a function can be added through the registry.
+    const shared = makePage({ sheets: [], options: { globalVars: { g: 3 }, math: 'always' }, readyState: 'complete' });
+    shared.less.functions.functionRegistry.add('five', () => shared.less.dimension(5, 'px'));
+    assert.equal((await shared.less.render('.r { a: @g / 3; b: five(); }')).css, '.r {\n  a: 1;\n  b: 5px;\n}\n');
+    assert.equal((await shared.less.render('.r { a: @g / 3; }', { math: 'parens-division' })).css, '.r {\n  a: 3 / 3;\n}\n', 'its own options win');
+}
+{
+    // `<link rel="stylesheet" type="text/less">` is a Less sheet too; production shows no error in the page.
+    const typed = makePage({
+        sheets: [{ tagName: 'LINK', rel: 'stylesheet', type: 'text/less', href: 'http://localhost/t.less', media: '' }],
+        files: { 'http://localhost/t.less': '.t { a: @nope; }\n' }, options: { env: 'production' }, readyState: 'complete'
+    });
+    await assert.rejects(typed.less.pageLoadFinished, /@nope/);
+    assert.deepEqual([typed.body.children.length, typed.logged.error.length], [0, 1]);
 }
 console.log('Less browser watch / errors / data- options / functions passed');
 

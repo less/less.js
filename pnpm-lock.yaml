@@ -58,8 +58,8 @@ importers:
         specifier: ^1.4.1
         version: 1.6.0
       needle:
-        specifier: ^3.1.0
-        version: 3.5.0
+        specifier: ^4.1.0
+        version: 4.1.1
       probe-image-size:
         specifier: ^7.2.3
         version: 7.3.0
@@ -2372,8 +2372,8 @@ packages:
     engines: {node: '>= 4.4.x'}
     hasBin: true
 
-  needle@3.5.0:
-    resolution: {integrity: sha512-jaQyPKKk2YokHrEg+vFDYxXIHTCBgiZwSHOoVx/8V3GIBS8/VN6NdVRmg8q1ERtPkMvmOvebsgga4sAj5hls/w==}
+  needle@4.1.1:
+    resolution: {integrity: sha512-WS8sueQLXbiR3XQvE+iaqt5Tt0NwekBzmgT46uGk4+TDEsiTAa0qaq9KWOcCvHdEESCSTh29L5jldxIwCdeW5g==}
     engines: {node: '>= 4.4.x'}
     hasBin: true
 
@@ -5967,7 +5967,7 @@ snapshots:
       - supports-color
     optional: true
 
-  needle@3.5.0:
+  needle@4.1.1:
     dependencies:
       iconv-lite: 0.6.3
       sax: 1.6.0

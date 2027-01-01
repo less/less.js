@@ -161,6 +161,7 @@
 		"@jesscss/core": "2.0.0-alpha.42",
 		"@jesscss/css-parser": "2.0.0-alpha.42",
 		"@jesscss/fns": "2.0.0-alpha.42",
+		"@jesscss/lint": "2.0.0-alpha.42",
 		"@jesscss/patch-css": "2.0.0-alpha.42",
 		"@jesscss/plugin-less": "2.0.0-alpha.42",
 		"@jesscss/plugin-less-compat": "2.0.0-alpha.42",

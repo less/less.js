@@ -10,7 +10,7 @@ import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
 import less from '../lib/index.js';
 import { version as versionInfo } from '../lib/version.js';
-import { outputDiagnostics } from '@jesscss/compiler/diagnostics';
+import { colorsByDefault, outputDiagnostics } from '@jesscss/compiler/diagnostics';
 
 const args = process.argv.slice(2);
 let options = { paths: [], filename: '' };
@@ -426,6 +426,50 @@ function makeRule(target, files) {
   return `${name}: ${needs.join(' ')}`.trimEnd();
 }
 
+// `--lint`: Jess's linter, and what compiling found, in the linter's format.
+async function lint(files, errors = [], warnings = []) {
+  // Loaded here, not at startup: a compile never needs it.
+  const { formatStyledLintResult, lintText } = await import('@jesscss/lint');
+  const compiled = [
+    ...errors.map((found) => ({ ...found, severity: 'error' })),
+    ...warnings.map((found) => ({ ...found, severity: 'warning' })),
+  ].map((found) => ({ ...found, message: [found.message?.replace(/\.$/, ''), found.reason].filter(Boolean).join(': ') }));
+  const results = await Promise.all(files.map(async ({ filePath, source }) => {
+    const { diagnostics } = await lintText({ filePath, source, language: 'less' }, { cwd: path.dirname(filePath) });
+    return {
+      filePath,
+      diagnostics: [
+        ...compiled.filter((found) => path.resolve(found.filePath ?? options.filename) === filePath),
+        // The compile reports a syntax error itself.
+        ...diagnostics.filter(({ phase }) => phase !== 'parse'),
+      ].filter(({ severity }) => severity === 'error' || !quiet)
+        .sort((a, b) => a.line - b.line || a.column - b.column),
+      errors: [],
+      warnings: [],
+    };
+  }));
+  const count = (kind) => results.flatMap(({ diagnostics }) => diagnostics).filter(({ severity }) => severity === kind).length;
+  const errorCount = count('error');
+  if (!silent) {
+    console.log(formatStyledLintResult(
+      { results, errorCount, warningCount: count('warning') },
+      { colors: options.color ?? colorsByDefault(process.stdout) },
+    ));
+  }
+  if (errorCount > 0) process.exitCode = 1;
+}
+
+// The file, and the project's own Less files among `others`.
+function lintedFiles(text, others = []) {
+  const entry = path.resolve(options.filename);
+  const own = others.filter((file) => file && path.resolve(file) !== entry && /\.less$/i.test(file)
+    && !file.split(path.sep).includes('node_modules') && fs.existsSync(file));
+  return [
+    { filePath: entry, source: text ?? fs.readFileSync(options.filename, 'utf8') },
+    ...[...new Set(own.map((file) => path.resolve(file)))].map((filePath) => ({ filePath, source: fs.readFileSync(filePath, 'utf8') })),
+  ];
+}
+
 async function run() {
   parseArgs();
 
@@ -454,13 +498,14 @@ async function run() {
     },
   });
 
+  let data;
   try {
     if (plugins.length > 0) {
       options.plugins = await Promise.all(plugins.map(loadPlugin));
     }
     let result;
     if (input === '-') {
-      const data = await new Promise((resolve, reject) => {
+      data = await new Promise((resolve, reject) => {
         let buf = '';
         process.stdin.setEncoding('utf8');
         process.stdin.on('data', chunk => { buf += chunk; });
@@ -481,8 +526,13 @@ async function run() {
       return;
     }
 
+    if (options.lint) {
+      await lint(lintedFiles(data, result.imports), [], result.warnings);
+      return;
+    }
+
     relativizeSources(result, mapFilePath);
-    if (output && !options.lint) {
+    if (output) {
       fs.mkdirSync(path.dirname(output), { recursive: true });
       fs.writeFileSync(output, result.css, 'utf8');
       if (!silent) outputJessDiagnostics([], result.warnings || []);
@@ -498,6 +548,10 @@ async function run() {
       if (!silent) console.log(`lessc: wrote ${mapFilePath}`);
     }
   } catch (err) {
+    if (options.lint && err.jessErrors?.length > 0) {
+      await lint(lintedFiles(data, err.jessErrors.map(({ filePath }) => filePath)), err.jessErrors, err.jessWarnings);
+      return;
+    }
     if (!silent) {
       if (!outputJessError(err)) {
         console.error(renderLogMessage(err.toString?.() || err.message));

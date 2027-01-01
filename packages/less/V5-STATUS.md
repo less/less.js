@@ -42,7 +42,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Old names: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. The first two warn; `relativeUrls` does not, because `less-loader` sets it. An explicit `math`, `unitMode` or `rewriteUrls` wins. |
 | `dumpLineNumbers` / `strictImports` / `ieCompat` / `insecure` | ✅ | ✅ | Accepted with a deprecation warning, and no effect. |
 | `paths` | ✅ | ✅ | A relative path, like a relative `filename`, is resolved from the working directory; a path is then also looked for beside the importing file. |
-| `lint` | ✅ | ✅ | Reports errors and warnings only; `result.css` is empty. |
+| `lint` | ✅ | ✅ | `lessc --lint` also runs Jess's lint rules, on the file and the project's own files it imports. In the API it reports errors and warnings only; `result.css` is empty. |
 | `allowRemoteImports` | ➖ | ✅ | The hosts `https` imports may be downloaded from. Needs `@jesscss/plugin-remote-import` installed next to `less`. |
 | Options in a `styles.config` file | ➖ | ✅ | An option passed to `less.render` or `lessc` wins over the same setting in the file, including its `compile` modes. |
 | `result.imports` | ✅ | ✅ | Absolute paths of the files the render read: imports, modules, `@plugin` scripts, and files of `data-uri()` and `image-size()`. Not the entry file. |

@@ -1,7 +1,7 @@
 // Options, `lessc` flags and types that must work as the docs say.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -207,17 +207,54 @@ function testLesscFlags() {
     write('node_modules/less-plugin-bare/index.js', 'module.exports = class { install() {} };');
     assert.match(lessc(['--bare=x', 'p.less']).stderr, /the plugin bare does not take options/);
     assert.match(lessc(['--line-numbers=all', 'p.less']).stderr, /dump-line-numbers-option/);
-    assert.equal(lessc(['--lint', 'p.less']).stdout, '');
     write('bad.less', '.a {');
     write('node_modules/notplugin/index.js', 'module.exports = { run() {} };');
     assert.match(lessc(['--notplugin', 'p.less']).stderr, /is not a Less plugin/);
-    for (const args of [['--lint', 'bad.less'], ['--math=bogus', 'p.less'], ['--strict-math=2', 'p.less'], ['--plugin=nope', 'p.less'],
+    for (const args of [['--math=bogus', 'p.less'], ['--strict-math=2', 'p.less'], ['--plugin=nope', 'p.less'],
         ['--line-numbers=x', 'p.less'], ['p.less', 'a.css', 'b.css'], []]) {
         const { status, stdout, stderr } = lessc(args);
         assert.equal(status, 1, args.join(' '));
         assert.equal(stdout, '');
         assert.notEqual(stderr, '');
     }
+}
+
+function testLesscLint() {
+    write('lint/theme.less', '@gap: 1px;\n.theme { widht: @gap; }');
+    write('lint/app.less', '@import "theme";\n.a { top: @gap; }\n.b { }');
+    write('lint/broken.less', '.a {\n  top: 1px;\n');
+    write('lint/imports-broken.less', '@import "broken";\n.b { }');
+    write('lint/undefined.less', '.a { top: @nope; }\n.b { }');
+    write('lint/clean.less', '.a { top: 1px; }');
+    const lint = (...args) => lessc(['--no-color', '--lint', ...args]);
+
+    const app = lint('lint/app.less');
+    assert.equal(app.status, 0, 'a warning does not fail');
+    assert.equal(app.stderr, '');
+    assert.match(app.stdout, /app\.less\n.*warning\s+block-no-empty/);
+    assert.match(app.stdout, /theme\.less\n.*warning\s+property-no-unknown\s+Unknown property: 'widht'/, 'an imported file is linted too');
+    assert.match(app.stdout, /Linted 2 file\(s\): 0 error\(s\), 2 warning\(s\)/);
+
+    const undefinedName = lint('lint/undefined.less');
+    assert.equal(undefinedName.status, 1);
+    assert.match(undefinedName.stdout, /1:11\s+error\s+resolve\/name-not-found/, 'what compiling finds is in the same list');
+    assert.match(undefinedName.stdout, /block-no-empty/);
+
+    const broken = lint('lint/imports-broken.less');
+    assert.equal(broken.status, 1);
+    assert.match(broken.stdout, /broken\.less\n.*error\s+parse\//, 'an error in an imported file is under that file');
+
+    assert.doesNotMatch(lint('--quiet', 'lint/app.less').stdout, /warning\s/);
+    assert.equal(lint('--silent', 'lint/undefined.less').stdout, '');
+    assert.match(lint('lint/clean.less').stdout, /0 error\(s\), 0 warning\(s\)/);
+    assert.equal(lint('lint/clean.less', 'lint/out.css').status, 0);
+    assert.equal(existsSync(path.join(dir, 'lint/out.css')), false, 'nothing is written');
+
+    write('lint/styles.config.mjs', 'export default { lint: { rules: { "block-no-empty": "off", "property-no-unknown": "error" } } };');
+    const configured = lint('lint/app.less');
+    assert.equal(configured.status, 1);
+    assert.match(configured.stdout, /error\s+property-no-unknown/);
+    assert.doesNotMatch(configured.stdout, /block-no-empty/);
 }
 
 function testLesscFiles() {
@@ -290,6 +327,7 @@ try {
     await testFileManagers();
     await testErrorMessages();
     testLesscFlags();
+    testLesscLint();
     testLesscFiles();
     testTypes();
 } finally {

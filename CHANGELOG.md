@@ -8,7 +8,7 @@ what is intentionally not carried over from Less 4.
 
 #### Changes since alpha.22
 
-- Moves to Jess alpha.41, with the fixes and features below.
+- Moves to Jess alpha.42, with the fixes and features below.
 - Ant Design 3 and 4, NG-ZORRO, View Design and Semantic UI compile. Three things they
   use are supported again, each with a warning that it is deprecated and will be removed
   in a future version: inline JavaScript in backticks (`javascriptEnabled: true` or
@@ -36,9 +36,10 @@ what is intentionally not carried over from Less 4.
 - `@keyframes` and `@font-face` inside a rule are written outside it, where browsers
   read them.
 - `:extend()` in a rule whose `when` is false does nothing.
-- `font: 14px/1 a` keeps its slash with `math: 'always'`. With the default, math next to a
-  `/` stays as written: `@s*1.2/1.5` is `12px * 1.2 / 1.5`, where Less 4 wrote
-  `14.4px/1.5`. Write `(@s*1.2)/1.5`.
+- `font: 14px/1 a` keeps its slash with `math: 'always'`. With the default,
+  only the division waits for parentheses, and the math on each side of a `/` is
+  calculated: with `@s: 12px`, `@s*1.2/1.5` is `14.4px / 1.5` and `@s / 1 + 1` is
+  `12px / 2`.
 - A mixin, class or id name that is only a dash or starts with a digit gives an error
   that says so, at the name.
 - With `collapseNesting`, a rule has the priority and order it has in nested output:
@@ -50,7 +51,9 @@ what is intentionally not carried over from Less 4.
 - Both sides of a comparison compute, in guards and in `if()`, whatever `math` is set to:
   `if((@w / 2) > 5px, …)` and `when (@w / 2 > 5px)` pick the same branch. Two slash values
   compare as written, so `2/4 = 1/2` is false.
+- `==`, `!=`, `&&` and `||` in a condition give an error that says what to write instead.
 - An argument that only takes a number computes: `percentage(1/2 + 1)` is `150%`.
+- With `@expose n`, `@less.percentage(@n / 2)` follows `set({ n })`.
 - Parentheses around a variable that holds a division divide it: with `@half: 10px/2`,
   `(@half)` is `5px`.
 - `--x: @bg` warns that `@bg` is text there, and to write `@{bg}`.

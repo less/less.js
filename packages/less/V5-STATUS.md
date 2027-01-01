@@ -36,7 +36,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 
 | Feature | Less 4 | Less 5 | Notes |
 | --- | :---: | :---: | --- |
-| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). With the default, math next to a `/` stays as written unless it is in parentheses: `@s*1.2/1.5` is `12px * 1.2 / 1.5`, which browsers ignore; write `(@s*1.2)/1.5`. Any other value is an error, as for the other mode options and `rewriteUrls`. |
+| `math` modes | ✅ | ✅ | `always` / `parens-division` (default) / `parens` (also `strict`, `strict-legacy`). With the default, only the division waits for parentheses, and the math on each side of a `/` is calculated: with `@s: 12px`, `@s*1.2/1.5` is `14.4px / 1.5`. Any other value is an error, as for the other mode options and `rewriteUrls`. |
 | `moduleMode` | ➖ | ✅ | `auto` (default) / `modern`. `modern` puts every file in modern mode, where Less functions are imported with `@use`. |
 | `unitMode` (formerly `strictUnits`) | ✅ | ✅ | `loose` (as Less 4) / `preserve` (default) / `strict`. |
 | `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Old names: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. The first two warn; `relativeUrls` does not, because `less-loader` sets it. An explicit `math`, `unitMode` or `rewriteUrls` wins. |

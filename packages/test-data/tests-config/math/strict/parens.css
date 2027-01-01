@@ -43,4 +43,5 @@
 .negated-variables {
   number: 1px;
   name: var(--gap);
+  infinity: calc(1px * infinity);
 }

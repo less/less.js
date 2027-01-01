@@ -38,7 +38,7 @@ class Negative extends Node {
         if (value instanceof Dimension && /** @type {number} */ (value.value) < 0) {
             return new Dimension(-(/** @type {number} */ (value.value)), value.unit);
         }
-        if (value instanceof Negative && value.value instanceof Dimension) {
+        if (value instanceof Negative && (value.value instanceof Dimension || value.value instanceof Keyword)) {
             return value.value;
         }
 

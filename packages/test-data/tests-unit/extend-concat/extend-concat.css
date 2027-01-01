@@ -1,0 +1,44 @@
+.box {
+  padding: 24px;
+}
+.box--large,
+.foo {
+  padding: 48px;
+}
+.top-first {
+  background: black;
+}
+.top-first-item,
+.top-second-item {
+  color: white;
+}
+.top-second {
+  background: green;
+}
+.block__elem,
+.block__elem_mod_blue {
+  width: 200px;
+}
+.block__elem_mod_blue {
+  color: blue;
+}
+.hover--large:hover,
+.hover-copy {
+  color: red;
+}
+.keep,
+.keep-all {
+  color: navy;
+}
+.keep--large,
+.keep-all--large {
+  color: blue;
+}
+.plain--large,
+.plain-copy {
+  margin: 0;
+}
+.wrap.box--large,
+.wrap-copy {
+  border: 0;
+}

@@ -300,77 +300,139 @@ class ProcessExtendsVisitor {
         // look through the haystack selector path to try and find the needle - extend.selector
         // returns an array of selector matches that can then be replaced
         //
-        let haystackSelectorIndex;
-
-        let hackstackSelector;
-        let hackstackElementIndex;
-        let haystackElement;
-        let targetCombinator;
-        let i;
         const needleElements = extend.selector.elements;
-        const potentialMatches = [];
-        let potentialMatch;
         const matches = [];
+        let skipSelectorIndex = 0;
+        let skipElementIndex = 0;
 
         // loop through the haystack elements
-        for (haystackSelectorIndex = 0; haystackSelectorIndex < haystackSelectorPath.length; haystackSelectorIndex++) {
-            hackstackSelector = haystackSelectorPath[haystackSelectorIndex];
+        for (let haystackSelectorIndex = 0; haystackSelectorIndex < haystackSelectorPath.length; haystackSelectorIndex++) {
+            const hackstackSelector = haystackSelectorPath[haystackSelectorIndex];
 
-            for (hackstackElementIndex = 0; hackstackElementIndex < hackstackSelector.elements.length; hackstackElementIndex++) {
-
-                haystackElement = hackstackSelector.elements[hackstackElementIndex];
-
-                // if we allow elements before our match we can add a potential match every time. otherwise only at the first element.
-                if (extend.allowBefore || (haystackSelectorIndex === 0 && hackstackElementIndex === 0)) {
-                    potentialMatches.push({pathIndex: haystackSelectorIndex, index: hackstackElementIndex, matched: 0,
-                        initialCombinator: haystackElement.combinator});
+            for (let hackstackElementIndex = 0; hackstackElementIndex < hackstackSelector.elements.length; hackstackElementIndex++) {
+                if (haystackSelectorIndex < skipSelectorIndex ||
+                    (haystackSelectorIndex === skipSelectorIndex && hackstackElementIndex < skipElementIndex)) {
+                    continue;
                 }
 
-                for (i = 0; i < potentialMatches.length; i++) {
-                    potentialMatch = potentialMatches[i];
+                // if we allow elements before our match we can add a potential match every time. otherwise only at the first element.
+                if (!(extend.allowBefore || (haystackSelectorIndex === 0 && hackstackElementIndex === 0))) {
+                    continue;
+                }
 
+                const haystackElement = hackstackSelector.elements[hackstackElementIndex];
+                let needleIndex = 0;
+                let selectorIndex = haystackSelectorIndex;
+                let elementIndex = hackstackElementIndex;
+                let matched = true;
+
+                while (needleIndex < needleElements.length) {
+                    if (selectorIndex >= haystackSelectorPath.length) {
+                        matched = false;
+                        break;
+                    }
+
+                    const selector = haystackSelectorPath[selectorIndex];
+                    if (elementIndex >= selector.elements.length) {
+                        selectorIndex++;
+                        elementIndex = 0;
+                        continue;
+                    }
+
+                    const element = selector.elements[elementIndex];
                     // selectors add " " onto the first element. When we use & it joins the selectors together, but if we don't
                     // then each selector in haystackSelectorPath has a space before it added in the toCSS phase. so we need to
                     // work out what the resulting combinator will be
-                    targetCombinator = haystackElement.combinator.value;
-                    if (targetCombinator === '' && hackstackElementIndex === 0) {
+                    let targetCombinator = element.combinator.value;
+                    if (targetCombinator === '' && elementIndex === 0) {
                         targetCombinator = ' ';
                     }
 
-                    // if we don't match, null our match to indicate failure
-                    if (!this.isElementValuesEqual(needleElements[potentialMatch.matched].value, haystackElement.value) ||
-                        (potentialMatch.matched > 0 && needleElements[potentialMatch.matched].combinator.value !== targetCombinator)) {
-                        potentialMatch = null;
-                    } else {
-                        potentialMatch.matched++;
+                    if (needleIndex > 0 && needleElements[needleIndex].combinator.value !== targetCombinator) {
+                        matched = false;
+                        break;
                     }
 
-                    // if we are still valid and have finished, test whether we have elements after and whether these are allowed
-                    if (potentialMatch) {
-                        potentialMatch.finished = potentialMatch.matched === needleElements.length;
-                        if (potentialMatch.finished &&
-                            (!extend.allowAfter &&
-                                (hackstackElementIndex + 1 < hackstackSelector.elements.length || haystackSelectorIndex + 1 < haystackSelectorPath.length))) {
-                            potentialMatch = null;
-                        }
+                    const consumed = this.consumedHaystackElements(needleElements[needleIndex].value, selector, elementIndex);
+                    if (!consumed) {
+                        matched = false;
+                        break;
                     }
-                    // if null we remove, if not, we are still valid, so either push as a valid match or continue
-                    if (potentialMatch) {
-                        if (potentialMatch.finished) {
-                            potentialMatch.length = needleElements.length;
-                            potentialMatch.endPathIndex = haystackSelectorIndex;
-                            potentialMatch.endPathElementIndex = hackstackElementIndex + 1; // index after end of match
-                            potentialMatches.length = 0; // we don't allow matches to overlap, so start matching again
-                            matches.push(potentialMatch);
-                        }
-                    } else {
-                        potentialMatches.splice(i, 1);
-                        i--;
-                    }
+
+                    elementIndex += consumed;
+                    needleIndex++;
                 }
+
+                if (!matched) {
+                    continue;
+                }
+
+                let endPathIndex = selectorIndex;
+                let endPathElementIndex = elementIndex;
+                let remainSelectorIndex = endPathIndex;
+                let remainElementIndex = endPathElementIndex;
+                if (remainSelectorIndex < haystackSelectorPath.length &&
+                    remainElementIndex >= haystackSelectorPath[remainSelectorIndex].elements.length) {
+                    remainElementIndex = 0;
+                    remainSelectorIndex++;
+                }
+
+                // if we are still valid and have finished, test whether we have elements after and whether these are allowed
+                if (!extend.allowAfter && remainSelectorIndex < haystackSelectorPath.length) {
+                    continue;
+                }
+
+                matches.push({
+                    pathIndex: haystackSelectorIndex,
+                    index: hackstackElementIndex,
+                    matched: needleElements.length,
+                    initialCombinator: haystackElement.combinator,
+                    finished: true,
+                    length: needleElements.length,
+                    endPathIndex: endPathIndex,
+                    endPathElementIndex: endPathElementIndex
+                });
+
+                // we don't allow matches to overlap, so start matching again after this one
+                skipSelectorIndex = remainSelectorIndex;
+                skipElementIndex = remainElementIndex;
             }
         }
         return matches;
+    }
+
+    // `&--large` stays split into `.box` and `--large`, while `.box--large` is one element.
+    // Join those fragments when they spell the selector being extended.
+    consumedHaystackElements(needleValue, haystackSelector, startIndex) {
+        const first = haystackSelector.elements[startIndex];
+        if (this.isElementValuesEqual(needleValue, first.value)) {
+            return 1;
+        }
+        if (typeof needleValue !== 'string' || typeof first.value !== 'string' ||
+            first.value.length === 0 || !needleValue.startsWith(first.value)) {
+            return 0;
+        }
+
+        let combined = first.value;
+        for (let index = startIndex + 1; index < haystackSelector.elements.length; index++) {
+            const element = haystackSelector.elements[index];
+            if (element.combinator.value !== '' || typeof element.value !== 'string' ||
+                !this.continuesSelectorIdentifier(element.value)) {
+                return 0;
+            }
+            combined += element.value;
+            if (combined === needleValue) {
+                return index - startIndex + 1;
+            }
+            if (!needleValue.startsWith(combined)) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    continuesSelectorIdentifier(value) {
+        return value.length > 0 && !/^[.#:[*&]/.test(value);
     }
 
     isElementValuesEqual(elementValue1, elementValue2) {

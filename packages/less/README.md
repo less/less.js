@@ -11,7 +11,7 @@
 > The dynamic stylesheet language. [lesscss.org](http://lesscss.org)
 
 > [!IMPORTANT]
-> This package README is for the Less 5 beta. Less 5 is a new compiler, built
+> This package README is for the Less 5 alpha. Less 5 is a new compiler, built
 > on Jess, and is not yet a drop-in replacement for Less 4.x.
 > It covers Node.js `less.render()`, `less.renderFile()`, and `lessc`, plus
 > variables, arithmetic, mixins, imports, and nested-rule output. Source maps,
@@ -37,7 +37,7 @@ Less extends CSS with variables, mixins, functions, nesting, and more — then c
 ## Install
 
 ```sh
-npm install less@beta
+npm install less@alpha
 ```
 
 Vite and `less-loader` do not list Less 5 in their peer dependencies yet, so npm
@@ -135,7 +135,7 @@ cannot be loaded there.
 
 ```html
 <link rel="stylesheet/less" href="styles.less">
-<script src="https://unpkg.com/less@beta"></script>
+<script src="https://unpkg.com/less@alpha"></script>
 ```
 
 Any other browser use of `less` (a bundler resolving `import less from 'less'`

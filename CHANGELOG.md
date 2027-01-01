@@ -1,8 +1,8 @@
 ## Change Log
 
-### v5.0.0-beta.1 (2026-12-31)
+### v5.0.0-alpha.23 (2027-01-01)
 
-The first Less 5 beta. Install it with `npm install less@beta`. The
+Install it with `npm install less@alpha`. The
 [Less 5 feature status](packages/less/V5-STATUS.md) lists what is supported and
 what is intentionally not carried over from Less 4.
 

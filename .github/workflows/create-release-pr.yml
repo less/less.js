@@ -6,13 +6,11 @@ name: Create Release PR
 #
 # master → "chore: release vX.Y.Z" PR targets master
 # alpha → "chore: release vX.Y.Z-alpha.N" (or -beta.N) PR targets alpha
-#
-# ON HOLD for alpha: a push to alpha opens no release PR until the 5.0.0 beta is
-# ready. To resume, add `- alpha` back under `push`.
 on:
   push:
     branches:
       - master
+      - alpha
   pull_request:
     types: [opened, edited, reopened, synchronize]
     branches:

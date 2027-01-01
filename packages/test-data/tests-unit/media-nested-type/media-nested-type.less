@@ -49,3 +49,38 @@
     .h { color: red; }
   }
 }
+
+// A media type may only appear once, so a repeated one is dropped (issue #1508).
+@import "imports/nested-type" screen and (max-width: 604px);
+
+@media screen {
+  @media screen {
+    .j { color: red; }
+  }
+}
+@media only screen {
+  @media only screen and (min-width: 1px) {
+    .k { color: red; }
+  }
+}
+@media (min-width: 1px) {
+  @media screen and (min-width: 2px) {
+    @media Screen and (min-width: 3px) and (color) {
+      .l { color: red; }
+    }
+  }
+}
+
+// Each query of a list is merged on its own, and different types are kept.
+@media screen, print {
+  @media screen and (color) {
+    .m { color: red; }
+  }
+}
+
+// `not` negates the whole query, so these can't be merged.
+@media not screen and (color) {
+  @media not screen and (min-width: 1px) {
+    .n { color: red; }
+  }
+}

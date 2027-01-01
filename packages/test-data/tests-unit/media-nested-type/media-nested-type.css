@@ -38,3 +38,33 @@
     color: red;
   }
 }
+@media screen and (max-width: 604px) and (min-device-pixel-ratio: 2) {
+  .i {
+    color: purple;
+  }
+}
+@media screen {
+  .j {
+    color: red;
+  }
+}
+@media only screen and (min-width: 1px) {
+  .k {
+    color: red;
+  }
+}
+@media screen and (min-width: 2px) and (min-width: 1px) and (min-width: 3px) and (color) {
+  .l {
+    color: red;
+  }
+}
+@media screen and (color), print and screen and (color) {
+  .m {
+    color: red;
+  }
+}
+@media not screen and (color) and not screen and (min-width: 1px) {
+  .n {
+    color: red;
+  }
+}

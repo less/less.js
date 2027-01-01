@@ -71,6 +71,43 @@ function startsWithMediaType(fragment) {
         && MEDIA_QUERY_OPERATORS.indexOf(firstToken.toLowerCase()) < 0;
 }
 
+/**
+ * A media type may only appear once in a query, so drop it from a fragment when
+ * an earlier one already has it, e.g. `screen` and `screen and (color)` combine
+ * to `screen and (color)`. `not` negates a whole query, so a path with one is
+ * left as it is: merging its fragments would change what it matches.
+ * @param {Node[]} path
+ * @returns {Node[]}
+ */
+function dropRepeatedMediaTypes(path) {
+    /** @type {string[]} */
+    const seen = [];
+    /** @type {Node[]} */
+    const result = [];
+
+    for (const fragment of path) {
+        const parts = /** @type {Node[]} */ (fragment.type === 'Expression' ? fragment.value : [fragment]);
+        const words = parts.map(p => p.type === 'Keyword' ? String(p.value).toLowerCase() : '');
+        if (words[0] === 'not') {
+            return path;
+        }
+
+        const typeIndex = words[0] === 'only' ? 1 : 0;
+        const mediaType = words[typeIndex];
+        if (!mediaType || seen.indexOf(mediaType) < 0) {
+            if (mediaType) { seen.push(mediaType); }
+            result.push(fragment);
+        } else if (words[typeIndex + 1] === 'and') {
+            // Permutations share their fragments, so build a new one.
+            result.push(new Expression(parts.slice(typeIndex + 2)));
+        } else if (parts.length > typeIndex + 1) {
+            result.push(fragment);
+        }
+    }
+
+    return result;
+}
+
 const NestableAtRulePrototype = {
 
     isRulesetLike() {
@@ -182,6 +219,11 @@ const NestableAtRulePrototype = {
                 path = /** @type {Node[]} */ (path).map(
                 /** @param {Node & { toCSS?: Function }} fragment */
                     fragment => fragment.toCSS ? fragment : new Anonymous(/** @type {string} */ (/** @type {unknown} */ (fragment))));
+
+                // Container queries share this code, but start with a name, not a type.
+                if (self.type === 'Media') {
+                    path = dropRepeatedMediaTypes(/** @type {Node[]} */ (path));
+                }
 
                 // A media type nested inside conditions must move ahead of them
                 // so the flattened query stays valid (issue #3694, #3764).

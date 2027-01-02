@@ -245,6 +245,10 @@ function testLesscLint() {
     assert.match(undefinedName.stdout, /1:11\s+error\s+resolve\/name-not-found/, 'what compiling finds is in the same list');
     assert.match(undefinedName.stdout, /block-no-empty/);
 
+    const several = lint('lint/app.less', 'lint/theme.less', 'lint/undefined.less');
+    assert.equal(several.status, 1);
+    assert.match(several.stdout, /Linted 3 file\(s\): 1 error\(s\), 3 warning\(s\)/, 'each file once');
+
     const broken = lint('lint/imports-broken.less');
     assert.equal(broken.status, 1);
     assert.match(broken.stdout, /broken\.less\n.*error\s+parse\//, 'an error in an imported file is under that file');

@@ -240,6 +240,12 @@ function testLesscLint() {
     assert.match(lint('lint/extends.less').stdout, /0 warning\(s\)/, 'an extend of a class in another file');
     assert.match(lint('lint/extended.less').stdout, /jess\/no-dead-extend/, 'an extend of nothing');
 
+    assert.match(lint('lint/extended.less', 'lint/clean.less').stdout, /jess\/no-dead-extend/, 'an unrelated file does not hide it');
+    assert.match(lint('lint/extended.less', 'lint/extends.less').stdout, /0 warning\(s\)/);
+
+    write('lint/uses-theme.less', '@import "theme";\n.a { top: @nope; }');
+    assert.match(lint('lint/uses-theme.less').stdout, /'widht'[^]*@nope|@nope[^]*'widht'/, 'an error does not hide the warnings of the imports');
+
     const undefinedName = lint('lint/undefined.less');
     assert.equal(undefinedName.status, 1);
     assert.match(undefinedName.stdout, /1:11\s+error\s+resolve\/name-not-found/, 'what compiling finds is in the same list');
@@ -265,6 +271,9 @@ function testLesscLint() {
     const inPackage = lint('lint/package.less');
     assert.equal(inPackage.status, 1);
     assert.match(inPackage.stdout, /bad\.less\n\s+1:11\s+error.*@nope/);
+    write('lint/node_modules/pkg/good.less', '.good { top: 1px; }');
+    write('lint/extends-package.less', '@import "node_modules/pkg/good.less";\n.x:extend(.good) { left: 1px; }');
+    assert.match(lint('lint/extends-package.less').stdout, /0 warning\(s\)/, 'an extend of a class in a package');
     assert.doesNotMatch(inPackage.stdout, /widht/, 'the code of a package is not linted');
     const missing = lint('lint/theme.less', 'lint/missing.less');
     assert.equal(missing.status, 1);

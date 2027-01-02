@@ -37,7 +37,7 @@ const lesscHelper = {
     console.log('  --quiet                               Print no warnings.');
     console.log('  --verbose                             Be verbose.');
     console.log('  --no-color                            Print without colors, as when the NO_COLOR environment variable is set.');
-    console.log('  -l, --lint                            Report errors and warnings only; write no CSS.');
+    console.log('  -l, --lint                            Check for mistakes, in the file and the files it imports; write no CSS.');
     console.log('  -M, --depends                         Print a makefile rule listing the imported files; write no CSS.');
     console.log('  -x, --compress                        Write minified CSS.');
     console.log('  --collapse-nesting[=MODE]             Flatten nested rules: native (default), compact, or concat (join as text, like Less 4).');

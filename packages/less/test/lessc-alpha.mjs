@@ -218,7 +218,11 @@ try {
     assert.match(help.stdout, /--compress/,
         'lessc help documents the supported compress flag');
 
-    for (const flag of ['--clean-css', '--plugin=clean-css', '--bogus']) {
+    const plugin = await runLessc(['--plugin=autoprefix=chrome 30', '-'], '.a { .b { user-select: none; } }\n');
+    assert.equal(plugin.code, 0, plugin.stderr);
+    assert.match(plugin.stdout, /^\.a \.b \{\n  -webkit-user-select: none;/, 'a plugin changes the finished CSS');
+
+    for (const flag of ['--clean-css', '--bogus']) {
         const unsupported = await runLessc([flag, '-'], '.unsupported { color: red; }\n');
         assert.equal(unsupported.code, 1, `${flag} must fail instead of silently no-oping`);
         assert.equal(unsupported.stdout, '', `${flag} must not emit CSS after rejecting the option`);

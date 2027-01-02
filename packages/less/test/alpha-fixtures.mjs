@@ -68,12 +68,11 @@ const fixtureFunctionPlugin = {
 const skippedFixtures = new Map([
     ['tests-config/3rd-party/bootstrap4.less', 'broad third-party fixture; keep out of config smoke progression'],
     ['tests-config/debug/linenumbers.less', 'debug output fixture; no expected CSS in upstream fixture'],
-    ['tests-config/filemanagerPlugin/filemanager.less', 'custom Less file manager plugin hook ABI is a deliberate non-goal in v5 (jess ledger A12)'],
+    ['tests-config/filemanagerPlugin/filemanager.less', 'its plugin adds a file manager through less.environment, which v5 does not have; pluginManager.addFileManager() is tested in test/alpha-options.mjs'],
     ['tests-config/include-path/import-test-e.less', 'helper imported by include-path fixture; no expected CSS'],
     ['tests-config/import-redirect/import-redirect.less', 'no expected CSS in upstream fixture'],
     ['tests-config/js-type-errors/js-type-error.less', 'expected error fixture, not render-to-CSS fixture'],
     ['tests-config/no-js-errors/no-js-errors.less', 'expected error fixture, not render-to-CSS fixture'],
-    ['tests-config/postProcessorPlugin/postProcessor.less', 'Less postprocessor plugin hook ABI is a deliberate non-goal in v5 (jess ledger A12)'],
     ['tests-config/preProcessorPlugin/preProcessor.less', 'Less preprocessor plugin hook ABI is a deliberate non-goal in v5 (jess ledger A12)'],
     ['tests-config/root-registry/file.less', 'no expected CSS in upstream fixture'],
     ['tests-config/root-registry/root.less', 'no expected CSS in upstream fixture'],
@@ -431,7 +430,7 @@ function renderOptions(lessOptions, output, relative) {
     const options = {
         ...lessOptions,
         filename: undefined,
-        plugins: [fixtureFunctionPlugin, ...(lessOptions.plugins || [])]
+        plugins: [fixtureFunctionPlugin, ...(lessOptions.plugins || []), ...(lessOptions.plugin ? [require(path.resolve(lessOptions.plugin))] : [])]
     };
     // The upstream runner names each map after the fixture's path in the corpus; the golden's annotation carries it.
     const sourceMap = lessOptions.sourceMap;

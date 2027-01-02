@@ -42,7 +42,7 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | `strictMath` / `strictUnits` / `relativeUrls` | ✅ | ✅ | Old names: `true` means `math: 'parens'`, `unitMode: 'strict'` and `rewriteUrls: 'all'`. The first two warn; `relativeUrls` does not, because `less-loader` sets it. An explicit `math`, `unitMode` or `rewriteUrls` wins. |
 | `dumpLineNumbers` / `strictImports` / `ieCompat` / `insecure` | ✅ | ✅ | Accepted with a deprecation warning, and no effect. |
 | `paths` | ✅ | ✅ | A relative path, like a relative `filename`, is resolved from the working directory; a path is then also looked for beside the importing file. |
-| `lint` | ✅ | ✅ | Reports errors and warnings only; `result.css` is empty. |
+| `lint` | ✅ | ✅ | `lessc --lint` also runs Jess's lint rules, on the file and the project's own files it imports. In the API it reports errors and warnings only; `result.css` is empty. |
 | `allowRemoteImports` | ➖ | ✅ | The hosts `https` imports may be downloaded from. Needs `@jesscss/plugin-remote-import` installed next to `less`. |
 | Options in a `styles.config` file | ➖ | ✅ | An option passed to `less.render` or `lessc` wins over the same setting in the file, including its `compile` modes. |
 | `result.imports` | ✅ | ✅ | Absolute paths of the files the render read: imports, modules, `@plugin` scripts, and files of `data-uri()` and `image-size()`. Not the entry file. |
@@ -61,7 +61,8 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Function plugins (`functions.add`) | ✅ | ✅ | In the `plugins` option, `lessc --plugin`, or `@plugin` (needs `@jesscss/plugin-js` and Deno). |
 | npm-package imports | ✅ | ✅ | Native via `@jesscss/plugin-node-modules` (the `less-plugin-npm-import` case). |
 | Visitor / tree-visitor ABI, full `less.tree` | ✅ | ❌ | Intentional — the Less 4 tree is not the Less 5 AST; a translation layer isn't worth it. |
-| Pre-/post-processor hooks | ✅ | ❌ | Run PostCSS after Less; minification is native via `compress`. |
+| Pre-processors (`addPreProcessor`) | ✅ | ❌ | Change the source before you pass it to Less. |
+| Post-processors (`addPostProcessor`) | ✅ | ✅ | In the `plugins` option or `lessc --plugin`, such as `less-plugin-autoprefix`. Nested rules are flattened for them unless `collapseNesting` is set. Use `compress` to minify. |
 | File-manager plugins (`pluginManager.addFileManager`) | ✅ | ✅ | In the `plugins` option or `lessc --plugin`; `less.FileManager` is the class they extend. Vite, `less-loader`, `less-plugin-npm-import` and `less-plugin-glob` load imports this way. |
 | `@plugin (options)` + `registerPlugin` lifecycle | ✅ | ❌ | Deprecated Less 4 lifecycle; not built. |
 

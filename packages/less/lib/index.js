@@ -70,6 +70,7 @@ function createRenderErrorFromJessDiagnostic(result, filePath) {
   error.extract = normalizeDiagnosticLines(diagnostic?.lines, error.line, error.filename);
   error.jessErrors = errors;
   error.jessWarnings = result?.warnings || [];
+  error.imports = result?.loadedUrls || [];
 
   return error;
 }

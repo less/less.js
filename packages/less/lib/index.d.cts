@@ -141,6 +141,8 @@ export interface LessError extends Error {
   fix?: string;
   jessErrors: LessDiagnostic[];
   jessWarnings: LessDiagnostic[];
+  /** The files that were loaded before the error. */
+  imports: string[];
 }
 
 export type LessRenderCallback = (error: LessError | null, result?: LessRenderResult) => void;

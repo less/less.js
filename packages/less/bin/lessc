@@ -10,7 +10,7 @@ import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
 import less from '../lib/index.js';
 import { version as versionInfo } from '../lib/version.js';
-import { outputDiagnostics } from '@jesscss/compiler/diagnostics';
+import { colorsByDefault, outputDiagnostics } from '@jesscss/compiler/diagnostics';
 
 const args = process.argv.slice(2);
 let options = { paths: [], filename: '' };
@@ -19,6 +19,7 @@ if (process.env.NO_COLOR) {
 }
 let input = null;
 let output = null;
+const files = [];
 let silent = false;
 let quiet = false;
 let verbose = false;
@@ -338,14 +339,7 @@ function parseArgs() {
       continue;
     }
     if (arg === '-' || !arg.startsWith('-')) {
-      if (input === null) {
-        input = arg === '-' ? '-' : path.resolve(arg);
-      } else if (output === null) {
-        output = path.resolve(arg);
-      } else {
-        console.error(`lessc: unexpected argument ${arg}`);
-        process.exit(1);
-      }
+      files.push(arg === '-' ? '-' : path.resolve(arg));
       continue;
     }
     // `--NAME[=OPTIONS]` can name a plugin; anything else is an error.
@@ -426,8 +420,117 @@ function makeRule(target, files) {
   return `${name}: ${needs.join(' ')}`.trimEnd();
 }
 
+// `--lint`: Jess's linter, and what compiling found, in the linter's format.
+async function lint(inputs) {
+  // Loaded here, not at startup: a compile never needs it.
+  const { formatStyledLintResult, lintText } = await import('@jesscss/lint');
+  const found = new Map();
+  const sources = new Map();
+  for (const file of inputs) {
+    let errors = [];
+    let warnings = [];
+    let imports = [];
+    let text;
+    try {
+      const rendered = await renderInput(file);
+      ({ imports, warnings } = rendered.result);
+      text = rendered.data;
+    } catch (err) {
+      if (!err.jessErrors?.length && !err.syscall) throw err;
+      // `syscall`: the file itself cannot be read. The others still are.
+      errors = err.syscall ? [{ line: 1, column: 1, code: 'file/unreadable', message: err.message }] : err.jessErrors;
+      warnings = err.jessWarnings;
+      // One that did not parse is not in what was loaded.
+      imports = [...err.imports ?? [], ...errors.map(({ filePath }) => filePath)];
+      text = err.syscall ? '' : err.lessSource;
+    }
+    // What an extend looks for can be in another file of the same stylesheet.
+    const single = imports.every((other) => !other || path.resolve(other) === path.resolve(options.filename));
+    for (const { filePath, source } of lintedFiles(text, imports)) {
+      sources.set(filePath, { source, alone: single && sources.get(filePath)?.alone !== false });
+    }
+    // A file that two of the inputs import is reported once.
+    for (const [severity, list] of [['error', errors], ['warning', warnings ?? []]]) {
+      for (const one of list) {
+        const filePath = path.resolve(one.filePath ?? options.filename);
+        found.set(JSON.stringify([filePath, one.line, one.column, one.code]), { ...one, filePath, severity });
+      }
+    }
+  }
+  const files = [...sources].map(([filePath, file]) => ({ filePath, ...file }));
+  const compiled = [...found.values()].map((found) => ({ ...found, message: [found.message?.replace(/\.$/, ''), found.reason].filter(Boolean).join(': ') }));
+  // Compiling can find an error in a file that is not linted, such as one of a package.
+  for (const { filePath } of compiled) {
+    if (!sources.has(filePath) && !files.some((file) => file.filePath === filePath)) files.push({ filePath });
+  }
+  const results = await Promise.all(files.map(async ({ filePath, source, alone }) => {
+    const { diagnostics } = source === undefined ? { diagnostics: [] } : await lintText({ filePath, source, language: 'less' }, { cwd: path.dirname(filePath) });
+    return {
+      filePath,
+      diagnostics: [
+        ...compiled.filter((found) => found.filePath === filePath),
+        // The compile reports a syntax error itself.
+        ...diagnostics.filter(({ phase, ruleName }) => phase !== 'parse' && (alone || ruleName !== 'jess/no-dead-extend')),
+      ].filter(({ severity }) => severity === 'error' || !quiet)
+        .sort((a, b) => a.line - b.line || a.column - b.column),
+      errors: [],
+      warnings: [],
+    };
+  }));
+  const count = (kind) => results.flatMap(({ diagnostics }) => diagnostics).filter(({ severity }) => severity === kind).length;
+  const errorCount = count('error');
+  if (!silent) {
+    console.log(formatStyledLintResult(
+      { results, errorCount, warningCount: count('warning') },
+      { colors: options.color ?? colorsByDefault(process.stdout) },
+    ));
+  }
+  if (errorCount > 0) process.exitCode = 1;
+}
+
+// The file, and the project's own Less files among `others`.
+function lintedFiles(text, others = []) {
+  const entry = path.resolve(options.filename);
+  const own = others.filter((file) => file && path.resolve(file) !== entry && /\.less$/i.test(file)
+    && !file.split(path.sep).includes('node_modules') && fs.existsSync(file));
+  return [
+    { filePath: entry, source: text ?? fs.readFileSync(options.filename, 'utf8') },
+    ...[...new Set(own.map((file) => path.resolve(file)))].map((filePath) => ({ filePath, source: fs.readFileSync(filePath, 'utf8') })),
+  ];
+}
+
+async function renderInput(file) {
+  if (file !== '-') {
+    options.filename = file;
+    return { result: await less.renderFile(file, { ...options, paths: [path.dirname(file), ...options.paths] }) };
+  }
+  options.filename = 'input.less';
+  const data = await new Promise((resolve, reject) => {
+    let buf = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', chunk => { buf += chunk; });
+    process.stdin.on('end', () => resolve(buf));
+    process.stdin.on('error', reject);
+  });
+  try {
+    return { data, result: await less.render(data, options) };
+  } catch (err) {
+    throw Object.assign(err, { lessSource: data });
+  }
+}
+
 async function run() {
   parseArgs();
+  input = files[0] ?? null;
+  // `--lint` writes nothing: each file named is one to check, but for the CSS file a compile would write.
+  const inputs = options.lint ? [...new Set(files)].filter((file, index) => index === 0 || !/\.css$/i.test(file)) : [input];
+  if (!options.lint) {
+    output = files[1] ?? null;
+    if (files.length > 2) {
+      console.error(`lessc: unexpected argument ${path.relative('', files[2])}`);
+      process.exit(1);
+    }
+  }
 
   if (!input) {
     console.error('lessc: no input files');
@@ -458,22 +561,11 @@ async function run() {
     if (plugins.length > 0) {
       options.plugins = await Promise.all(plugins.map(loadPlugin));
     }
-    let result;
-    if (input === '-') {
-      const data = await new Promise((resolve, reject) => {
-        let buf = '';
-        process.stdin.setEncoding('utf8');
-        process.stdin.on('data', chunk => { buf += chunk; });
-        process.stdin.on('end', () => resolve(buf));
-        process.stdin.on('error', reject);
-      });
-      options.filename = 'input.less';
-      result = await less.render(data, options);
-    } else {
-      options.filename = input;
-      options.paths = [path.dirname(input), ...options.paths];
-      result = await less.renderFile(input, options);
+    if (options.lint) {
+      await lint(inputs);
+      return;
     }
+    const { result } = await renderInput(input);
 
     if (depends) {
       if (!silent) outputJessDiagnostics([], result.warnings || []);
@@ -482,7 +574,7 @@ async function run() {
     }
 
     relativizeSources(result, mapFilePath);
-    if (output && !options.lint) {
+    if (output) {
       fs.mkdirSync(path.dirname(output), { recursive: true });
       fs.writeFileSync(output, result.css, 'utf8');
       if (!silent) outputJessDiagnostics([], result.warnings || []);

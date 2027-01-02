@@ -68,6 +68,9 @@
   format-string: "hello world";
   format-multiple: "hello earth 2";
   format-url-encode: "red is %23ff0000";
+  format-url-encode-multiple: "%C3%A9 and b";
+  format-percent-in-argument: "50%d of 100%%";
+  format-escaped-percent: "5% is not %d";
   format-single-quoted: 'hello single world';
   format-escaped-string: hello escaped world;
   format-color-as-string: "#123";

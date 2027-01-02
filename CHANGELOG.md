@@ -1,5 +1,12 @@
 ## Change Log
 
+### v4.11.1 (2027-01-02)
+
+#### Changes
+
+- [#4618](https://github.com/less/less.js/pull/4618) fix: compress is no longer deprecated (@matthew-dean)
+
+
 ### v4.11.0 (2027-01-01)
 
 #### Changes

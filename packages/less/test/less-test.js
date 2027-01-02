@@ -910,7 +910,7 @@ export default function(testFilter) {
             ['the ./ operator is deprecated', '.a { w: 2px ./ 1 }', {}, /\.\/ operator is deprecated/, 1],
             ['targeting complex selectors with :extend warns', '.b .c { x: y }\n.a:extend(.b .c) { }', {}, /Targeting complex selectors/, 1],
             ['an :extend with no matches warns', '.a:extend(.zzz) { }', {}, /extend '.*' has no matches/, 1],
-            ['the compress option is deprecated', '.a { b: c }', { compress: true }, /compress option has been deprecated/, 1],
+            ['the compress option does not warn', '.a { b: c }', { compress: true }, /./, 0],
             ['the @plugin directive is deprecated', '@plugin "less-plugin-nonexistent-xyz";\n.a { b: c }', {}, /@plugin directive is deprecated/, 1],
         ];
         for (const [label, src, options, matcher, expected] of cases) {

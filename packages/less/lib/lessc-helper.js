@@ -35,7 +35,7 @@ const lesscHelper = {
     console.log('  --include-path=PATHS                  Add import search paths, separated by `:\' (`;\' on Windows). `--include-path PATHS\' works too.');
     console.log('  -s, --silent                          Print no errors or warnings.');
     console.log('  --quiet                               Print no warnings.');
-    console.log('  --verbose                             Be verbose.');
+    console.log('  --verbose                             Print every warning, each with its line of source.');
     console.log('  --no-color                            Print without colors, as when the NO_COLOR environment variable is set.');
     console.log('  -l, --lint                            Check for mistakes, in the file and the files it imports; write no CSS.');
     console.log('  -M, --depends                         Print a makefile rule listing the imported files; write no CSS.');
@@ -44,6 +44,7 @@ const lesscHelper = {
     console.log('  -m=MODE, --math=MODE                  Math mode: parens-division (default), always, or parens.');
     console.log('  --unit-mode=MODE                      Units in math: preserve (default), strict, or loose (Less 4 guessing).');
     console.log('  --js, --no-js                         Run inline JavaScript (deprecated; needs @jesscss/plugin-js).');
+    console.log('  --disable-script-modules              Never run a script: @plugin, or a JavaScript file in @use, is an error.');
     console.log('  --module-mode=MODE                    Less functions: auto (default: per file), or modern (always imported with @use).');
     console.log('  --global-var=NAME=VALUE               Declare @NAME before the file (repeatable); the file can override it.');
     console.log('  --modify-var=NAME=VALUE               Declare @NAME after the file (repeatable); it overrides the file.');
@@ -62,6 +63,7 @@ const lesscHelper = {
     console.log('deprecated options:');
     console.log('  -sm[=on|off], --strict-math[=on|off]  on is --math=parens; off is the default.');
     console.log('  -su[=on|off], --strict-units[=on|off] on is --unit-mode=strict; off is the default.');
+    console.log('  --disable-plugin-rule                 Use --disable-script-modules.');
     console.log('  --line-numbers=TYPE                   No effect (comments, mediaquery or all). Use --source-map.');
     console.log('  --strict-imports                      No effect.');
     console.log('');

@@ -50,6 +50,37 @@ async function testOptionValues() {
         assert.equal(await css(math, { strictMath: true, math: 'always' }), '.a { b: 2; }');
     }), [], 'an explicit math wins without a warning');
 
+    const [deprecated] = await warningsOf(() => less.render('.a { b: 1; }\n@14px: 1;', { filename: 'd.less' }));
+    assert.match(deprecated, /14px.*d\.less:2:2\)$/, 'a listener gets the warnings of the stylesheet');
+    const failed = await warningsOf(() => assert.rejects(less.render('.a { b: @nope; }\n@14px: 1;')));
+    assert.equal(failed.length, 1, 'and those of one that does not compile');
+    const args = [];
+    const listener = { info: (...all) => args.push(all) };
+    less.logger.addListener(listener);
+    less.logger.info('hello');
+    less.logger.removeListener(listener);
+    assert.deepEqual(args, [['hello']], 'a listener such as `console` gets the message only');
+
+    write('src/p.js', 'functions.add("f", () => 1);');
+    for (const off of ['disableScriptModules', 'disablePluginRule']) {
+        await assert.rejects(
+            less.render('@plugin "./p"; .a { b: f(); }', { filename: path.resolve('src/p.less'), [off]: true }),
+            /disabled by disableScriptModules/
+        );
+    }
+    write('src/p.less', '@plugin "./p"; .a { b: f(); }');
+    for (const flag of ['--disable-script-modules', '--disable-plugin-rule']) {
+        const { status, stderr } = lessc([flag, 'src/p.less'], { env: { NO_COLOR: '1' } });
+        assert.equal(status, 1);
+        assert.match(stderr, /disabled\s+by\s+disableScriptModules/);
+    }
+
+    write('src/many.less', `.p { ${'.q { --x: @a; } '.repeat(8)} }`);
+    const places = (await less.render(readFileSync('src/many.less', 'utf8'), { verbose: true })).warnings;
+    assert.equal(places.length, 8, 'verbose gives every warning');
+    const linted = lessc(['--lint', 'src/many.less'], { env: { NO_COLOR: '1' } }).stdout;
+    assert.equal(linted.match(/deprecation\/variable-in-unknown-value/g).length, 8, 'lint gives every warning');
+
     write('src/inc/i.less', '.i { u: url(i.png); }');
     const source = '@import "inc/i.less";';
     const filename = path.resolve('src/a.less');
@@ -171,7 +202,7 @@ function testLesscFlags() {
         '--allow-remote-imports=a.com', '-rp=x', '--rootpath=x', '-ru=local', '--rewrite-urls=all', '--url-args=x',
         '--source-map', '--source-map-inline', '--source-map-include-source', '--source-map-rootpath=x',
         '--source-map-basepath=x', '--source-map-url=x', '-sm=on', '--strict-math=Yes', '-su=off', '--strict-units',
-        '--js', '--no-js', '--line-numbers=all', '--strict-imports', '-M', '--depends'
+        '--js', '--no-js', '--disable-script-modules', '--disable-plugin-rule', '--line-numbers=all', '--strict-imports', '-M', '--depends'
     ];
     write('node_modules/less-plugin-test/index.js',
         'module.exports = class { setOptions(o) { this.o = o; } install(l, m, f) { const { o } = this; f.add("opt", () => o || "none"); } };');
@@ -205,6 +236,8 @@ function testLesscFlags() {
     assert.match(lessc(['--plugin=test=7', 'p.less']).stdout, /c: 7;/);
     assert.match(lessc(['--test', 'p.less']).stdout, /c: none;/);
     write('node_modules/less-plugin-bare/index.js', 'module.exports = class { install() {} };');
+    write('node_modules/less-plugin-old/index.js', 'module.exports = class ThisPlugin { install(less) { new less.tree.Selector(); } };');
+    assert.match(lessc(['--no-color', '--old', '-'], { input: '.a { b: c; }' }).stderr, /Plugin "less-plugin-old" uses tree\.Selector, which is not supported/);
     assert.match(lessc(['--bare=x', 'p.less']).stderr, /the plugin bare does not take options/);
     assert.match(lessc(['--line-numbers=all', 'p.less']).stderr, /dump-line-numbers-option/);
     write('bad.less', '.a {');

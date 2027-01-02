@@ -22,7 +22,7 @@
 
 import { Compiler } from '@jesscss/compiler';
 import { lessTreeApi } from '@jesscss/plugin-less-compat';
-import { createLessOptions, lessCompilerHooks, mapRenderResult, renderErrorMessage } from './options.js';
+import { createLessOptions, lessCompilerHooks, mapRenderResult, renderErrorMessage, renderWarningMessage } from './options.js';
 
 /* Injected at build time from packages/less/package.json. */
 /* global __LESS_VERSION__ */
@@ -236,7 +236,10 @@ function showError(sheet, error) {
     how('add', error, nameOf(sheet));
     return;
   }
-  console.error(error);
+  const where = error.filename ? `\n${error.filename}${error.line ? `:${error.line}:${error.column}` : ''}` : '';
+  const source = error.extract?.length ? `\n${error.extract.join('\n')}` : '';
+  // The error itself too, for its stack and its `jessErrors`.
+  console.error(`${error.message}${where}${source}${error.fix ? `\n${error.fix}` : ''}`, error);
   if (how === 'console') {
     return;
   }
@@ -246,7 +249,6 @@ function showError(sheet, error) {
   box.setAttribute('role', 'alert');
   box.style.cssText = 'all: initial; display: block; box-sizing: border-box; margin: 0 0 15px; padding: 15px; '
     + 'border: 1px solid #c00; border-radius: 5px; background: #fff5f5; color: #a00; font: 14px/1.5 sans-serif; white-space: pre-wrap;';
-  const where = error.filename ? `\n${error.filename}${error.line ? `:${error.line}:${error.column}` : ''}` : '';
   box.textContent = `${error.message}${where}`;
   if (error.extract?.length) {
     const code = document.createElement('pre');
@@ -302,9 +304,12 @@ async function compileSheet(sheet, current, modifyVars) {
   if (modifyVars) {
     options.modifyVars = modifyVars;
   }
-  const { css } = await render(input, options);
+  const { css, warnings = [] } = await render(input, options);
   if (!settle(sheet, current)) {
     return;
+  }
+  for (const warning of warnings) {
+    console.warn(renderWarningMessage({ ...warning, filePath: warning.filePath && new URL(warning.filePath, filename).href }));
   }
   let style = outputs.get(sheet);
   if (!style) {

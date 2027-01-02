@@ -175,7 +175,7 @@ export function createLessOptions(options) {
   };
   for (const key of [
     'moduleMode', 'javascriptEnabled', 'rootpath', 'urlArgs', 'processImports', 'allowLeakyScope',
-    'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure'
+    'dumpLineNumbers', 'strictImports', 'ieCompat', 'insecure', 'disableScriptModules', 'disablePluginRule'
   ]) {
     language[key] = opts[key];
   }
@@ -211,6 +211,8 @@ export function createLessOptions(options) {
     compile: {
       searchPaths: resolveSearchPaths(opts.paths),
       plugins,
+      // A linter reports everything, not the first few of each kind.
+      ...(opts.verbose || opts.lint) && { verbose: true },
     },
     output,
     language: Object.keys(language).length > 0 ? { less: language } : {},
@@ -326,6 +328,15 @@ export function mapRenderResult(result, options) {
   }
 
   return out;
+}
+
+/**
+ * A warning of `result.warnings` as one line, for a log.
+ * @param {{ fix?: string, filePath?: string, line?: number, column?: number }} warning
+ */
+export function renderWarningMessage(warning) {
+  const { fix, filePath, line, column } = warning;
+  return [renderErrorMessage(warning), fix, filePath && `(${filePath}${line ? `:${line}:${column}` : ''})`].filter(Boolean).join(' ');
 }
 
 export default { createLessOptions, getCompilerCacheKey, lessCompilerHooks, mapRenderResult, prepareEntrySource };

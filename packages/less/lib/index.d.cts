@@ -30,8 +30,14 @@ export interface LessRenderOptions {
    * @deprecated Load a JavaScript module with `@use` instead.
    */
   javascriptEnabled?: boolean;
+  /** Never run a script: a JavaScript file in `@use`, `@plugin` or inline JavaScript is an error. */
+  disableScriptModules?: boolean;
+  /** @deprecated Use `disableScriptModules`. */
+  disablePluginRule?: boolean;
   /** Minified output. */
   compress?: boolean;
+  /** Give every warning. By default, one that repeats in many places is given five times, then counted. */
+  verbose?: boolean;
   /** Report errors and warnings only: `css` is empty. */
   lint?: boolean;
   /** A path put before every relative `url(...)` and every import left in the CSS. */

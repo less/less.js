@@ -16,9 +16,9 @@ import { Compiler } from '@jesscss/compiler';
 import lessPlugin from '@jesscss/plugin-less';
 import { LessFileManager as FileManager } from '@jesscss/plugin-less-compat';
 import { LessCompiler } from './less-compiler.js';
-import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
+import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage, renderWarningMessage } from './options.js';
 import { version } from './version.js';
-import { logger } from './logger.js';
+import { logger, logWarnings } from './logger.js';
 import { lesscHelper } from './lessc-helper.js';
 
 const compilerCache = new Map();
@@ -109,6 +109,7 @@ async function compile(options, entry) {
     lessPlugin({ plugins: options?.plugins ?? [] }).prewarm();
     throw error;
   }
+  logWarnings((result.warnings ?? []).map(renderWarningMessage));
   if (result.errors?.length) {
     throw createRenderErrorFromJessDiagnostic(result, filePath);
   }

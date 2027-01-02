@@ -9,6 +9,7 @@ import fs from 'fs';
 import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
 import less from '../lib/index.js';
+import { printsWarnings } from '../lib/logger.js';
 import { version as versionInfo } from '../lib/version.js';
 import { colorsByDefault, outputDiagnostics } from '@jesscss/compiler/diagnostics';
 
@@ -122,7 +123,8 @@ function parseOnOff(arg, value) {
 async function loadPlugin({ arg, name, value }) {
   const require = createRequire(import.meta.url);
   let file;
-  for (const id of [`less-plugin-${name}`, name]) {
+  let id;
+  for (id of [`less-plugin-${name}`, name]) {
     try {
       file = require.resolve(id, { paths: [process.cwd(), import.meta.dirname] });
       break;
@@ -150,6 +152,8 @@ async function loadPlugin({ arg, name, value }) {
     // The plugin parses the text itself.
     plugin.setOptions(value);
   }
+  // What an error calls it.
+  if (!plugin.name && Object.isExtensible(plugin)) plugin.name = id;
   return plugin;
 }
 
@@ -178,6 +182,7 @@ function parseArgs() {
     }
     if (arg === '--verbose') {
       verbose = true;
+      options.verbose = true;
       continue;
     }
     const collapseNestingMatch = arg.match(/^--collapse-nesting(?:=(.+))?$/);
@@ -308,6 +313,10 @@ function parseArgs() {
     }
     if (arg === '--js' || arg === '--no-js') {
       options.javascriptEnabled = arg === '--js';
+      continue;
+    }
+    if (arg === '--disable-script-modules' || arg === '--disable-plugin-rule') {
+      options[arg === '--disable-plugin-rule' ? 'disablePluginRule' : 'disableScriptModules'] = true;
       continue;
     }
     const moduleModeMatch = arg.match(/^--module-mode=(.+)$/);
@@ -545,7 +554,7 @@ async function run() {
 
   const mapFilePath = resolveSourceMap();
 
-  less.logger.addListener({
+  const listener = {
     info(msg) {
       if (verbose) console.log(msg);
     },
@@ -555,7 +564,9 @@ async function run() {
     error(msg) {
       if (!silent) console.error(renderLogMessage(msg));
     },
-  });
+  };
+  printsWarnings.add(listener);
+  less.logger.addListener(listener);
 
   try {
     if (plugins.length > 0) {

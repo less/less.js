@@ -440,8 +440,8 @@ async function lint(files, errors = [], warnings = []) {
       filePath,
       diagnostics: [
         ...compiled.filter((found) => path.resolve(found.filePath ?? options.filename) === filePath),
-        // The compile reports a syntax error itself.
-        ...diagnostics.filter(({ phase }) => phase !== 'parse'),
+        // The compile reports a syntax error itself. What an extend looks for can be in another of the files.
+        ...diagnostics.filter(({ phase, ruleName }) => phase !== 'parse' && (files.length === 1 || ruleName !== 'jess/no-dead-extend')),
       ].filter(({ severity }) => severity === 'error' || !quiet)
         .sort((a, b) => a.line - b.line || a.column - b.column),
       errors: [],

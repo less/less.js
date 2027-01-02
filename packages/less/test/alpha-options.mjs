@@ -235,6 +235,11 @@ function testLesscLint() {
     assert.match(app.stdout, /theme\.less\n.*warning\s+property-no-unknown\s+Unknown property: 'widht'/, 'an imported file is linted too');
     assert.match(app.stdout, /Linted 2 file\(s\): 0 error\(s\), 2 warning\(s\)/);
 
+    write('lint/extends.less', '.base { top: 1px; }\n@import "extended";');
+    write('lint/extended.less', '.b:extend(.base) { left: 1px; }');
+    assert.match(lint('lint/extends.less').stdout, /0 warning\(s\)/, 'an extend of a class in another file');
+    assert.match(lint('lint/extended.less').stdout, /jess\/no-dead-extend/, 'an extend of nothing');
+
     const undefinedName = lint('lint/undefined.less');
     assert.equal(undefinedName.status, 1);
     assert.match(undefinedName.stdout, /1:11\s+error\s+resolve\/name-not-found/, 'what compiling finds is in the same list');

@@ -436,28 +436,36 @@ async function lint(inputs) {
       ({ imports, warnings } = rendered.result);
       text = rendered.data;
     } catch (err) {
-      if (!err.jessErrors?.length) throw err;
-      errors = err.jessErrors;
+      if (!err.jessErrors?.length && !err.syscall) throw err;
+      // `syscall`: the file itself cannot be read. The others still are.
+      errors = err.syscall ? [{ line: 1, column: 1, code: 'file/unreadable', message: err.message }] : err.jessErrors;
       warnings = err.jessWarnings;
       imports = errors.map(({ filePath }) => filePath);
-      text = err.lessSource;
+      text = err.syscall ? '' : err.lessSource;
     }
     for (const { filePath, source } of lintedFiles(text, imports)) sources.set(filePath, source);
     // A file that two of the inputs import is reported once.
     for (const [severity, list] of [['error', errors], ['warning', warnings ?? []]]) {
-      for (const one of list) found.set(JSON.stringify([one.filePath ?? options.filename, one.line, one.column, one.code]), { filePath: options.filename, ...one, severity });
+      for (const one of list) {
+        const filePath = path.resolve(one.filePath ?? options.filename);
+        found.set(JSON.stringify([filePath, one.line, one.column, one.code]), { ...one, filePath, severity });
+      }
     }
   }
   const files = [...sources].map(([filePath, source]) => ({ filePath, source }));
   const compiled = [...found.values()].map((found) => ({ ...found, message: [found.message?.replace(/\.$/, ''), found.reason].filter(Boolean).join(': ') }));
+  // Compiling can find an error in a file that is not linted, such as one of a package.
+  for (const { filePath } of compiled) {
+    if (!sources.has(filePath) && !files.some((file) => file.filePath === filePath)) files.push({ filePath });
+  }
   const results = await Promise.all(files.map(async ({ filePath, source }) => {
-    const { diagnostics } = await lintText({ filePath, source, language: 'less' }, { cwd: path.dirname(filePath) });
+    const { diagnostics } = source === undefined ? { diagnostics: [] } : await lintText({ filePath, source, language: 'less' }, { cwd: path.dirname(filePath) });
     return {
       filePath,
       diagnostics: [
-        ...compiled.filter((found) => path.resolve(found.filePath) === filePath),
+        ...compiled.filter((found) => found.filePath === filePath),
         // The compile reports a syntax error itself. What an extend looks for can be in another of the files.
-        ...diagnostics.filter(({ phase, ruleName }) => phase !== 'parse' && (files.length === 1 || ruleName !== 'jess/no-dead-extend')),
+        ...diagnostics.filter(({ phase, ruleName }) => phase !== 'parse' && (sources.size === 1 || ruleName !== 'jess/no-dead-extend')),
       ].filter(({ severity }) => severity === 'error' || !quiet)
         .sort((a, b) => a.line - b.line || a.column - b.column),
       errors: [],
@@ -510,7 +518,7 @@ async function run() {
   parseArgs();
   input = files[0] ?? null;
   // `--lint` writes nothing: each file named is one to check, but for the CSS file a compile would write.
-  const inputs = options.lint ? files.filter((file, index) => index === 0 || !/\.css$/i.test(file)) : [input];
+  const inputs = options.lint ? [...new Set(files)].filter((file, index) => index === 0 || !/\.css$/i.test(file)) : [input];
   if (!options.lint) {
     output = files[1] ?? null;
     if (files.length > 2) {

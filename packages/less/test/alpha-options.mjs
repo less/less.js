@@ -259,6 +259,21 @@ function testLesscLint() {
     assert.equal(lint('lint/clean.less', 'lint/out.css').status, 0);
     assert.equal(existsSync(path.join(dir, 'lint/out.css')), false, 'nothing is written');
 
+    // What compiling finds is reported for every file, and a problem with one input does not hide the others.
+    write('lint/node_modules/pkg/bad.less', '.p { top: @nope; widht: 1px; }');
+    write('lint/package.less', '@import "node_modules/pkg/bad.less";');
+    const inPackage = lint('lint/package.less');
+    assert.equal(inPackage.status, 1);
+    assert.match(inPackage.stdout, /bad\.less\n\s+1:11\s+error.*@nope/);
+    assert.doesNotMatch(inPackage.stdout, /widht/, 'the code of a package is not linted');
+    const missing = lint('lint/theme.less', 'lint/missing.less');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stdout, /'widht'/);
+    assert.match(missing.stdout, /missing\.less\n.*error.*no such file/);
+    assert.equal(lint('--strict-imports', 'lint/clean.less').status, 0, 'a warning about an option');
+    const twice = lessc(['--no-color', '--lint', '-', '-'], { input: '.a { top: @nope; }' });
+    assert.equal(twice.status, 1, 'stdin is read once');
+
     write('lint/styles.config.mjs', 'export default { lint: { rules: { "block-no-empty": "off", "property-no-unknown": "error" } } };');
     const configured = lint('lint/app.less');
     assert.equal(configured.status, 1);

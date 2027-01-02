@@ -205,6 +205,8 @@ function testLesscFlags() {
     assert.match(lessc(['--plugin=test=7', 'p.less']).stdout, /c: 7;/);
     assert.match(lessc(['--test', 'p.less']).stdout, /c: none;/);
     write('node_modules/less-plugin-bare/index.js', 'module.exports = class { install() {} };');
+    write('node_modules/less-plugin-old/index.js', 'module.exports = class ThisPlugin { install(less) { new less.tree.Selector(); } };');
+    assert.match(lessc(['--no-color', '--old', '-'], { input: '.a { b: c; }' }).stderr, /Plugin "less-plugin-old" uses tree\.Selector, which is not supported/);
     assert.match(lessc(['--bare=x', 'p.less']).stderr, /the plugin bare does not take options/);
     assert.match(lessc(['--line-numbers=all', 'p.less']).stderr, /dump-line-numbers-option/);
     write('bad.less', '.a {');

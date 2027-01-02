@@ -122,7 +122,8 @@ function parseOnOff(arg, value) {
 async function loadPlugin({ arg, name, value }) {
   const require = createRequire(import.meta.url);
   let file;
-  for (const id of [`less-plugin-${name}`, name]) {
+  let id;
+  for (id of [`less-plugin-${name}`, name]) {
     try {
       file = require.resolve(id, { paths: [process.cwd(), import.meta.dirname] });
       break;
@@ -150,6 +151,8 @@ async function loadPlugin({ arg, name, value }) {
     // The plugin parses the text itself.
     plugin.setOptions(value);
   }
+  // What an error calls it.
+  if (!plugin.name && Object.isExtensible(plugin)) plugin.name = id;
   return plugin;
 }
 

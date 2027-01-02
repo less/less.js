@@ -27,3 +27,11 @@
   foo: 3 calc(3 + 4) 11;
   height: calc(100% - ((10px * 3) + (10px * 2)));
 }
+.calc-negated-variables {
+  positive: calc(100% + -1px);
+  negative: calc(100% + (1px * 2));
+  twice: calc(100% + (1px * 2));
+  parens: calc(100% + 1px);
+  var: calc(100% + -var(--x));
+  infinity: calc(1px * -infinity);
+}

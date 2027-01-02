@@ -2700,6 +2700,12 @@ const Parser = function Parser(context, imports, fileInfo, currentIndex) {
                 let next;
                 const self = this;
                 function insideCondition() {
+                    // `(5px) = 5px` starts with a value in parentheses, not with a condition
+                    const compared = allowConditionOperands && parserInput.currentChar() === '('
+                        && self.atomicCondition(needsParens, undefined, allowConditionOperands);
+                    if (compared) {
+                        return compared;
+                    }
                     const cond = self.negatedCondition(needsParens, allowConditionOperands) || self.parenthesisCondition(needsParens, allowConditionOperands);
                     if (!cond && !needsParens) {
                         return self.atomicCondition(needsParens);
@@ -2797,7 +2803,8 @@ const Parser = function Parser(context, imports, fileInfo, currentIndex) {
                 let op;
 
                 const cond = (function() {
-                    return (allowConditionOperands && this.parenthesisCondition(needsParens)) || this.addition() || entities.keyword() || entities.quoted() || entities.mixinLookup();
+                    const inner = () => allowConditionOperands && this.parenthesisCondition(needsParens);
+                    return (preparsedCond && inner()) || this.addition() || entities.keyword() || entities.quoted() || entities.mixinLookup() || inner();
                 }).bind(this)
 
                 if (preparsedCond) {

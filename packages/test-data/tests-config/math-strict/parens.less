@@ -50,3 +50,14 @@
 .test-rule-false-negatives {
   a: ~"(";
 }
+
+.negated-variables {
+  @minus: -1px;
+  @name: ~"gap";
+  @prefixed: -@name;
+  number: -@minus;
+  name: var(-@prefixed);
+  @endless: infinity;
+  @endless-negated: -@endless;
+  infinity: calc(1px * -@endless-negated);
+}

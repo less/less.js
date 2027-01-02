@@ -1,0 +1,183 @@
+// A condition means the same in a guard and in `if()`: each one here is in both.
+// Parentheses around a value are math, so a slash in them divides. Parentheses
+// around the whole condition are only the condition's.
+@half: 10px / 2;
+@yes: true;
+@no: false;
+
+.plain when (5px = 5px) {
+  guard: matches;
+}
+.plain {
+  if: if(5px = 5px, matches, no);
+}
+.value-first when ((5px) = 5px) {
+  guard: matches;
+}
+.value-first {
+  if: if((5px) = 5px, matches, no);
+}
+.value-first-differs when ((5px) = 6px) {
+  guard: matches;
+}
+.value-first-differs {
+  if: if((5px) = 6px, matches, no);
+}
+.value-second when (5px = (5px)) {
+  guard: matches;
+}
+.value-second {
+  if: if(5px = (5px), matches, no);
+}
+.outer when ((5px = 5px)) {
+  guard: matches;
+}
+.outer {
+  if: if((5px = 5px), matches, no);
+}
+.outer-value-first when (((5px) = 5px)) {
+  guard: matches;
+}
+.outer-value-first {
+  if: if(((5px) = 5px), matches, no);
+}
+.greater when ((5px) > 4px) {
+  guard: matches;
+}
+.greater {
+  if: if((5px) > 4px, matches, no);
+}
+.at-least when ((5px) >= 6px) {
+  guard: matches;
+}
+.at-least {
+  if: if((5px) >= 6px, matches, no);
+}
+.math when ((1 + 1) * 2 = 4) {
+  guard: matches;
+}
+.math {
+  if: if((1 + 1) * 2 = 4, matches, no);
+}
+.math-group when (((1 + 1) * 2) = 4) {
+  guard: matches;
+}
+.math-group {
+  if: if(((1 + 1) * 2) = 4, matches, no);
+}
+.division when ((10px / 2) = 5px) {
+  guard: matches;
+}
+.division {
+  if: if((10px / 2) = 5px, matches, no);
+}
+.division-outer when (((10px / 2) = 5px)) {
+  guard: matches;
+}
+.division-outer {
+  if: if(((10px / 2) = 5px), matches, no);
+}
+.slash when (10px / 2 = 5px) {
+  guard: matches;
+}
+.slash {
+  if: if(10px / 2 = 5px, matches, no);
+}
+.slash-outer when ((10px / 2 = 5px)) {
+  guard: matches;
+}
+.slash-outer {
+  if: if((10px / 2 = 5px), matches, no);
+}
+.variable when ((@half) = 5px) {
+  guard: matches;
+}
+.variable {
+  if: if((@half) = 5px, matches, no);
+}
+.variable-outer when (((@half) = 5px)) {
+  guard: matches;
+}
+.variable-outer {
+  if: if(((@half) = 5px), matches, no);
+}
+.variable-slash when (@half = 5px) {
+  guard: matches;
+}
+.variable-slash {
+  if: if(@half = 5px, matches, no);
+}
+.variable-slash-outer when ((@half = 5px)) {
+  guard: matches;
+}
+.variable-slash-outer {
+  if: if((@half = 5px), matches, no);
+}
+.variable-same when ((@half = 10px / 2)) {
+  guard: matches;
+}
+.variable-same {
+  if: if((@half = 10px / 2), matches, no);
+}
+.color when ((#fff) = #fff) {
+  guard: matches;
+}
+.color {
+  if: if((#fff) = #fff, matches, no);
+}
+.bare when ((@yes)) {
+  guard: matches;
+}
+.bare {
+  if: if((@yes), matches, no);
+}
+.bare-false when ((@no)) {
+  guard: matches;
+}
+.bare-false {
+  if: if((@no), matches, no);
+}
+.and when (((5px) = 5px) and ((3) = 3)) {
+  guard: matches;
+}
+.and {
+  if: if(((5px) = 5px) and ((3) = 3), matches, no);
+}
+.and-false when (((5px) = 5px) and ((3) = 4)) {
+  guard: matches;
+}
+.and-false {
+  if: if(((5px) = 5px) and ((3) = 4), matches, no);
+}
+.or when ((@no) or ((2px) = 2px)) {
+  guard: matches;
+}
+.or {
+  if: if((@no) or ((2px) = 2px), matches, no);
+}
+.not when (not ((5px) = 5px)) {
+  guard: matches;
+}
+.not {
+  if: if(not ((5px) = 5px), matches, no);
+}
+.not-false when (not ((5px) = 6px)) {
+  guard: matches;
+}
+.not-false {
+  if: if(not ((5px) = 6px), matches, no);
+}
+.function when ((isnumber(5px))) {
+  guard: matches;
+}
+.function {
+  if: if((isnumber(5px)), matches, no);
+}
+
+// A comparison of two conditions. Only `if()` and `boolean()` take one.
+.compared {
+  same: if((5 > 3) = (4 > 2), yes, no);
+  different: if((5 > 3) = (4 > 6), yes, no);
+  variable: if((@yes) = (5 > 3), yes, no);
+  boolean: boolean((5px) = 5px);
+}

@@ -1,5 +1,31 @@
 ## Change Log
 
+### v4.11.1 (2027-01-02)
+
+#### Changes
+
+- [#4618](https://github.com/less/less.js/pull/4618) fix: compress is no longer deprecated (@matthew-dean)
+
+
+### v4.11.0 (2027-01-01)
+
+#### Changes
+
+- [#4608](https://github.com/less/less.js/pull/4608) fix: -@v is allowed again in calc() when @v is infinity (@matthew-dean)
+- [#4606](https://github.com/less/less.js/pull/4606) fix: a condition means the same in if() as in a guard (@matthew-dean)
+- [#4603](https://github.com/less/less.js/pull/4603) chore: release v4.10.0 (@app/github-actions)
+
+
+### v4.10.0 (2026-12-31)
+
+#### Changes
+
+- [#4605](https://github.com/less/less.js/pull/4605) fix: a minus on a word or a string is an error in every math mode (@matthew-dean)
+- [#4604](https://github.com/less/less.js/pull/4604) test: negating a variable that holds a word is an error (@matthew-dean)
+- [#4602](https://github.com/less/less.js/pull/4602) fix: negating a negative value in calc() no longer writes --1px (@matthew-dean)
+- [#4513](https://github.com/less/less.js/pull/4513) chore: release v4.9.1 (@app/github-actions)
+
+
 ### v4.9.1 (2026-09-02)
 
 #### Changes

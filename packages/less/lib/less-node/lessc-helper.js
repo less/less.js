@@ -32,6 +32,7 @@ const lessc_helper = {
         console.log('  --ie-compat                  Enables IE8 compatibility checks.');
         console.log('  --js                         Enables inline JavaScript in less files');
         console.log('  -l, --lint                   Syntax check only (lint).');
+        console.log('  -x, --compress               Makes the CSS smaller by removing the whitespace it does not need.');
         console.log('  -s, --silent                 Suppresses output of error messages.');
         console.log('  --quiet                      Suppresses output of warnings.');
         console.log('  --strict-imports             (DEPRECATED) Ignores .less imports inside selector blocks. Has confusing behavior.');
@@ -63,11 +64,11 @@ const lessc_helper = {
         console.log('  --modify-var=\'VAR=VALUE\'     Modifies a variable already declared in the file.');
         console.log('  --url-args=\'QUERYSTRING\'     Adds params into url tokens (e.g. 42, cb=42 or \'a=1&b=2\')');
         console.log('  --plugin=PLUGIN=OPTIONS      Loads a plugin. You can also omit the --plugin= if the plugin begins');
-        console.log('                               less-plugin. E.g. the clean css plugin is called less-plugin-clean-css');
-        console.log('                               once installed (npm install less-plugin-clean-css), use either with');
-        console.log('                               --plugin=less-plugin-clean-css or just --clean-css');
-        console.log('                               specify options afterwards e.g. --plugin=less-plugin-clean-css="advanced"');
-        console.log('                               or --clean-css="advanced"');
+        console.log('                               less-plugin. E.g. the autoprefix plugin is called less-plugin-autoprefix');
+        console.log('                               once installed (npm install less-plugin-autoprefix), use either with');
+        console.log('                               --plugin=less-plugin-autoprefix or just --autoprefix');
+        console.log('                               specify options afterwards e.g. --plugin=less-plugin-autoprefix="last 2 versions"');
+        console.log('                               or --autoprefix="last 2 versions"');
         console.log('  --disable-plugin-rule        Disallow @plugin statements');
         console.log('');
         console.log('  --quiet-deprecations         Suppress deprecation warnings only (keeps other warnings).');
@@ -83,8 +84,6 @@ const lessc_helper = {
         console.log('                           All modes will be removed in a future version.');
         console.log('                           Note: \'mediaquery\' and \'all\' modes generate @media -sass-debug-info');
         console.log('                           which had short-lived usage and is no longer recommended.');
-        console.log('  -x, --compress           Compresses output by removing some whitespaces.');
-        console.log('                           We recommend you use a dedicated minifer like less-plugin-clean-css');
         console.log('');
         console.log('Report bugs to: http://github.com/less/less.js/issues');
         console.log('Home page: <http://lesscss.org/>');

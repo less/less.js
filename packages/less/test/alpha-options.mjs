@@ -321,7 +321,7 @@ required.render('.a{}').then(({ css }) => css.length);
 async function testErrorMessages() {
     const message = (source, install) => less.render(source, { plugins: [{ install }] }).then(() => '', (error) => error.message);
     assert.equal(await message('.a { b: c; }', () => { throw new Error('inst'); }), 'inst');
-    assert.equal((await message('.a { b: c; }', (_less, manager) => manager.addPostProcessor({}))).split('addPostProcessor').length, 2);
+    assert.equal((await message('.a { b: c; }', (_less, manager) => manager.addPreProcessor({}))).split('addPreProcessor').length, 2);
     const threw = await message('.a { b: boom(); }', (_less, _manager, functions) => functions.add('boom', () => { throw new Error('bad thing'); }));
     assert.match(threw, /bad thing/);
     assert.doesNotMatch(threw, /\n/, 'the stack stays on jessErrors');

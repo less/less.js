@@ -61,7 +61,8 @@ emits nested CSS) instead of always flattening. Opt into flattened output with
 | Function plugins (`functions.add`) | ✅ | ✅ | In the `plugins` option, `lessc --plugin`, or `@plugin` (needs `@jesscss/plugin-js` and Deno). |
 | npm-package imports | ✅ | ✅ | Native via `@jesscss/plugin-node-modules` (the `less-plugin-npm-import` case). |
 | Visitor / tree-visitor ABI, full `less.tree` | ✅ | ❌ | Intentional — the Less 4 tree is not the Less 5 AST; a translation layer isn't worth it. |
-| Pre-/post-processor hooks | ✅ | ❌ | Run PostCSS after Less; minification is native via `compress`. |
+| Pre-processors (`addPreProcessor`) | ✅ | ❌ | Change the source before you pass it to Less. |
+| Post-processors (`addPostProcessor`) | ✅ | ✅ | In the `plugins` option or `lessc --plugin`, such as `less-plugin-autoprefix`. Nested rules are flattened for them unless `collapseNesting` is set. Use `compress` to minify. |
 | File-manager plugins (`pluginManager.addFileManager`) | ✅ | ✅ | In the `plugins` option or `lessc --plugin`; `less.FileManager` is the class they extend. Vite, `less-loader`, `less-plugin-npm-import` and `less-plugin-glob` load imports this way. |
 | `@plugin (options)` + `registerPlugin` lifecycle | ✅ | ❌ | Deprecated Less 4 lifecycle; not built. |
 

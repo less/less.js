@@ -20,7 +20,7 @@ const SUPPORTED_OPTIONS = [
 const unsupportedForAlpha1 = [
     {
         area: 'Legacy plugin host APIs',
-        detail: 'Plugins that add functions or file managers are supported. Visitors and pre/post-processors are refused.'
+        detail: 'Plugins that add functions, file managers or post-processors are supported. Visitors and pre-processors are refused.'
     },
     {
         area: 'Remote (network) imports',

@@ -157,20 +157,20 @@
 	"rawcurrent": "https://raw.github.com/less/less.js/v",
 	"sourcearchive": "https://github.com/less/less.js/archive/v",
 	"dependencies": {
-		"@jesscss/compiler": "2.0.0-alpha.42",
-		"@jesscss/core": "2.0.0-alpha.42",
-		"@jesscss/css-parser": "2.0.0-alpha.42",
-		"@jesscss/fns": "2.0.0-alpha.42",
-		"@jesscss/lint": "2.0.0-alpha.42",
-		"@jesscss/patch-css": "2.0.0-alpha.42",
-		"@jesscss/plugin-less": "2.0.0-alpha.42",
-		"@jesscss/plugin-less-compat": "2.0.0-alpha.42",
-		"@jesscss/plugin-node-modules": "2.0.0-alpha.42",
+		"@jesscss/compiler": "2.0.0-alpha.43",
+		"@jesscss/core": "2.0.0-alpha.43",
+		"@jesscss/css-parser": "2.0.0-alpha.43",
+		"@jesscss/fns": "2.0.0-alpha.43",
+		"@jesscss/lint": "2.0.0-alpha.43",
+		"@jesscss/patch-css": "2.0.0-alpha.43",
+		"@jesscss/plugin-less": "2.0.0-alpha.43",
+		"@jesscss/plugin-less-compat": "2.0.0-alpha.43",
+		"@jesscss/plugin-node-modules": "2.0.0-alpha.43",
 		"parse-node-version": "^1.0.1"
 	},
 	"peerDependencies": {
-		"@jesscss/plugin-js": "2.0.0-alpha.42",
-		"@jesscss/plugin-remote-import": "2.0.0-alpha.42"
+		"@jesscss/plugin-js": "2.0.0-alpha.43",
+		"@jesscss/plugin-remote-import": "2.0.0-alpha.43"
 	},
 	"peerDependenciesMeta": {
 		"@jesscss/plugin-js": {

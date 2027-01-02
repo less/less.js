@@ -1,5 +1,28 @@
 ## Change Log
 
+### v5.0.0-alpha.25 (2027-01-02)
+
+Install it with `npm install less@alpha`.
+
+#### Changes since alpha.24
+
+- **Plugins that change the finished CSS work**, such as `less-plugin-autoprefix`, in the
+  `plugins` option or `lessc --plugin`. Nested rules are flattened for them unless
+  `collapseNesting` is set.
+- A plugin can call Less's own functions through `less.functions.functionRegistry.get()`,
+  as `less-plugin-remcalc` does.
+- **`lessc --lint` finds more:** unknown properties, values a property does not take, empty
+  rules and other mistakes in the CSS, as well as errors in the Less. It checks every file
+  it is given, and what each imports.
+- **`compress` writes smaller CSS:** `rgba(0, 0, 0, .65)` becomes `#000000a6`,
+  `url("a.png")` becomes `url(a.png)`, and `[type="text"]` becomes `[type=text]`.
+- In a page's script, `modifyVars()` is another name for `set()`.
+- An `@expose`d variable works in every Less function, such as `lightness(@brand)`, without
+  importing the functions with `@use`.
+- Moves to Jess alpha.43.
+
+`less-plugin-clean-css` is no longer maintained. Use `compress`.
+
 ### v5.0.0-alpha.24 (2027-01-01)
 
 Install it with `npm install less@alpha`.

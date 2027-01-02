@@ -52,7 +52,9 @@ export default function (environment) {
                 return;
             }
 
-            let lines, sourceLines, columns, sourceColumns, i;
+            let lines, columns, i;
+            let sourceLine = 1;
+            let sourceColumn;
 
             if (fileInfo && fileInfo.filename) {
                 let inputSource = this._contentsMap[fileInfo.filename];
@@ -76,8 +78,14 @@ export default function (environment) {
                 }
 
                 inputSource = inputSource.substring(0, index);
-                sourceLines = inputSource.split('\n');
-                sourceColumns = sourceLines[sourceLines.length - 1];
+                // Count newlines without allocating an array of lines for every mapping.
+                let lineStart = 0;
+                let newline;
+                while ((newline = inputSource.indexOf('\n', lineStart)) !== -1) {
+                    sourceLine++;
+                    lineStart = newline + 1;
+                }
+                sourceColumn = inputSource.length - lineStart;
             }
 
             lines = chunk.split('\n');
@@ -86,12 +94,12 @@ export default function (environment) {
             if (fileInfo && fileInfo.filename) {
                 if (!mapLines) {
                     this._sourceMapGenerator.addMapping({ generated: { line: this._lineNumber + 1, column: this._column},
-                        original: { line: sourceLines.length, column: sourceColumns.length},
+                        original: { line: sourceLine, column: sourceColumn},
                         source: this.normalizeFilename(fileInfo.filename)});
                 } else {
                     for (i = 0; i < lines.length; i++) {
                         this._sourceMapGenerator.addMapping({ generated: { line: this._lineNumber + i + 1, column: i === 0 ? this._column : 0},
-                            original: { line: sourceLines.length + i, column: i === 0 ? sourceColumns.length : 0},
+                            original: { line: sourceLine + i, column: i === 0 ? sourceColumn : 0},
                             source: this.normalizeFilename(fileInfo.filename)});
                     }
                 }

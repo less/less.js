@@ -1,5 +1,6 @@
 import LessError from './less-error.js';
 import transformTree from './transform-tree.js';
+import { DEFAULT_NUM_PRECISION } from './constants.js';
 
 export default function(SourceMapBuilder) {
     class ParseTree {
@@ -26,7 +27,7 @@ export default function(SourceMapBuilder) {
                     // @deprecated The dumpLineNumbers option is deprecated. Use sourcemaps instead. All modes will be removed in a future version.
                     dumpLineNumbers: options.dumpLineNumbers,
                     strictUnits: Boolean(options.strictUnits),
-                    numPrecision: 8};
+                    numPrecision: DEFAULT_NUM_PRECISION};
 
                 if (options.sourceMap) {
                     // Normalize sourceMap option: if it's just true, convert to object

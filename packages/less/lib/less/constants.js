@@ -1,4 +1,6 @@
 
+export const DEFAULT_NUM_PRECISION = 8;
+
 export const Math = {
     ALWAYS: 0,
     PARENS_DIVISION: 1,

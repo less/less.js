@@ -1,6 +1,7 @@
 // @ts-check
 import Node from './node.js';
 import colors from '../data/colors.js';
+import { DEFAULT_NUM_PRECISION } from '../constants.js';
 
 /** @import { EvalContext, CSSOutput } from './node.js' */
 
@@ -82,6 +83,11 @@ class Color extends Node {
      */
     toCSS(context, doNotCompress) {
         const compress = context && context.compress && !doNotCompress;
+        const isHsl = typeof this.value === 'string' && this.value.startsWith('hsl');
+        // Interpolation serializes colors before the final CSS pass sets numPrecision.
+        const roundingContext = isHsl && context && context.numPrecision === undefined
+            ? { numPrecision: DEFAULT_NUM_PRECISION }
+            : context;
         let color;
         let alpha;
         /** @type {string | undefined} */
@@ -92,14 +98,14 @@ class Color extends Node {
         // `value` is set if this color was originally
         // converted from a named color string so we need
         // to respect this and try to output named color too.
-        alpha = this.fround(context, this.alpha);
+        alpha = this.fround(roundingContext, this.alpha);
 
         if (this.value) {
             if (/** @type {string} */ (this.value).indexOf('rgb') === 0) {
                 if (alpha < 1) {
                     colorFunction = 'rgba';
                 }
-            } else if (/** @type {string} */ (this.value).indexOf('hsl') === 0) {
+            } else if (isHsl) {
                 if (alpha < 1) {
                     colorFunction = 'hsla';
                 } else {
@@ -126,9 +132,9 @@ class Color extends Node {
             case 'hsl':
                 color = this.toHSL();
                 args = [
-                    this.fround(context, color.h),
-                    `${this.fround(context, color.s * 100)}%`,
-                    `${this.fround(context, color.l * 100)}%`
+                    this.fround(roundingContext, color.h),
+                    `${this.fround(roundingContext, color.s * 100)}%`,
+                    `${this.fround(roundingContext, color.l * 100)}%`
                 ].concat(args);
         }
 

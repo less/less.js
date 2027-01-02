@@ -918,7 +918,15 @@ export default function(testFilter) {
             captured.length = 0;
             // Some cases (e.g. @plugin with a missing plugin) throw AFTER emitting the
             // warning; the warning is what we assert, so a throw is not itself a failure.
-            try { await less.render(src, options); } catch (e) { /* warning already captured */ }
+            try {
+                await less.render(src, options);
+            } catch (e) {
+                // A case without a warning has to render.
+                if (expected === 0) {
+                    fail('- Integration - warning assertions: ' + label + ' — ' + e.message + '\n');
+                    continue;
+                }
+            }
             const n = captured.filter(m => matcher.test(m)).length;
             if (n === expected) {
                 ok('- Integration - warning assertions: ' + label + ' OK\n');

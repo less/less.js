@@ -75,9 +75,17 @@ export default {
         return new Dimension(Math.PI);
     },
     mod: function(a, b) {
+        // CSS mod() can evaluate runtime values such as var() in the browser.
+        if ((a && a.type === 'Call') || (b && b.type === 'Call')) {
+            return undefined;
+        }
         return new Dimension(a.value % b.value, a.unit);
     },
     pow: function(x, y) {
+        // CSS pow() can evaluate runtime values such as var() in the browser.
+        if ((x && x.type === 'Call') || (y && y.type === 'Call')) {
+            return undefined;
+        }
         if (typeof x === 'number' && typeof y === 'number') {
             x = new Dimension(x);
             y = new Dimension(y);

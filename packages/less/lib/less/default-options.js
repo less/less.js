@@ -7,9 +7,7 @@ export default function() {
         /* Outputs a makefile import dependency list to stdout. */
         depends: false,
 
-        /* (DEPRECATED) Compress using less built-in compression. 
-         * This does an okay job but does not utilise all the tricks of 
-         * dedicated css compression. */
+        /* Makes the CSS smaller by removing the whitespace it does not need. */
         compress: false,
 
         /* Runs the less parser and just reports errors without any output. */

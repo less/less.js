@@ -1,5 +1,20 @@
 ## Change Log
 
+### v5.0.0-alpha.26 (2027-01-02)
+
+Install it with `npm install less@alpha`.
+
+#### Changes since alpha.25
+
+- **`disableScriptModules` works in `less.render()`**, where it was ignored. It makes
+  `@plugin`, and a JavaScript file in `@use`, an error. `lessc` has
+  `--disable-script-modules`. Less 4's `disablePluginRule` and `--disable-plugin-rule` do
+  the same, and are deprecated.
+- **`less.logger` listeners get the warnings about a stylesheet**, with the file and line.
+- The development build for the browser writes those warnings to the console, and names the
+  file and line there when a stylesheet has an error.
+- An error about a plugin loaded by `lessc` names the plugin.
+
 ### v5.0.0-alpha.25 (2027-01-02)
 
 Install it with `npm install less@alpha`.

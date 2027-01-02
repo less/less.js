@@ -50,6 +50,23 @@ async function testOptionValues() {
         assert.equal(await css(math, { strictMath: true, math: 'always' }), '.a { b: 2; }');
     }), [], 'an explicit math wins without a warning');
 
+    const [deprecated] = await warningsOf(() => less.render('.a { b: 1; }\n@14px: 1;', { filename: 'd.less' }));
+    assert.match(deprecated, /14px.*d\.less:2:2\)$/, 'a listener gets the warnings of the stylesheet');
+
+    write('src/p.js', 'functions.add("f", () => 1);');
+    for (const off of ['disableScriptModules', 'disablePluginRule']) {
+        await assert.rejects(
+            less.render('@plugin "./p"; .a { b: f(); }', { filename: path.resolve('src/p.less'), [off]: true }),
+            /disabled by disableScriptModules/
+        );
+    }
+    write('src/p.less', '@plugin "./p"; .a { b: f(); }');
+    for (const flag of ['--disable-script-modules', '--disable-plugin-rule']) {
+        const { status, stderr } = lessc([flag, 'src/p.less'], { env: { NO_COLOR: '1' } });
+        assert.equal(status, 1);
+        assert.match(stderr, /disabled\s+by\s+disableScriptModules/);
+    }
+
     write('src/inc/i.less', '.i { u: url(i.png); }');
     const source = '@import "inc/i.less";';
     const filename = path.resolve('src/a.less');
@@ -171,7 +188,7 @@ function testLesscFlags() {
         '--allow-remote-imports=a.com', '-rp=x', '--rootpath=x', '-ru=local', '--rewrite-urls=all', '--url-args=x',
         '--source-map', '--source-map-inline', '--source-map-include-source', '--source-map-rootpath=x',
         '--source-map-basepath=x', '--source-map-url=x', '-sm=on', '--strict-math=Yes', '-su=off', '--strict-units',
-        '--js', '--no-js', '--line-numbers=all', '--strict-imports', '-M', '--depends'
+        '--js', '--no-js', '--disable-script-modules', '--disable-plugin-rule', '--line-numbers=all', '--strict-imports', '-M', '--depends'
     ];
     write('node_modules/less-plugin-test/index.js',
         'module.exports = class { setOptions(o) { this.o = o; } install(l, m, f) { const { o } = this; f.add("opt", () => o || "none"); } };');

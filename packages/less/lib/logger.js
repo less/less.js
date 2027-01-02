@@ -6,16 +6,16 @@
 
 import { logger as jessLogger } from '@jesscss/core';
 
-/** @typedef {{ error?: (msg: string) => void, warn?: (msg: string) => void, info?: (msg: string) => void, debug?: (msg: string) => void }} LogListener */
+/** @typedef {{ error?: (msg: string) => void, warn?: (msg: string, warning?: object) => void, info?: (msg: string) => void, debug?: (msg: string) => void }} LogListener */
 
 /** @type {LogListener[]} */
 const _listeners = [];
 
-/** @param {'error'|'warn'|'info'|'debug'} type @param {string} msg */
-function _fireEvent(type, msg) {
+/** @param {'error'|'warn'|'info'|'debug'} type @param {string} msg @param {object} [warning] */
+function _fireEvent(type, msg, warning) {
   for (const listener of _listeners) {
     const fn = listener[type];
-    if (fn) fn(msg);
+    if (fn) fn(msg, warning);
   }
 }
 
@@ -45,9 +45,9 @@ const logger = {
     _fireEvent('error', msg);
   },
 
-  /** @param {string} msg */
-  warn(msg) {
-    _fireEvent('warn', msg);
+  /** @param {string} msg @param {object} [warning] the entry of `result.warnings` this is the text of */
+  warn(msg, warning) {
+    _fireEvent('warn', msg, warning);
   },
 
   /** @param {string} msg */

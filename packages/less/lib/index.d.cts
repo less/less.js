@@ -30,6 +30,10 @@ export interface LessRenderOptions {
    * @deprecated Load a JavaScript module with `@use` instead.
    */
   javascriptEnabled?: boolean;
+  /** Never run a script: a JavaScript file in `@use`, `@plugin` or inline JavaScript is an error. */
+  disableScriptModules?: boolean;
+  /** @deprecated Use `disableScriptModules`. */
+  disablePluginRule?: boolean;
   /** Minified output. */
   compress?: boolean;
   /** Report errors and warnings only: `css` is empty. */
@@ -149,14 +153,15 @@ export type LessRenderCallback = (error: LessError | null, result?: LessRenderRe
 
 export interface LessLogListener {
   error?(message: string): void;
-  warn?(message: string): void;
+  /** `warning` is the entry of `result.warnings` the message is the text of, for a warning about the stylesheet. */
+  warn?(message: string, warning?: object): void;
   info?(message: string): void;
   debug?(message: string): void;
 }
 
 export interface LessLogger {
   error(message: string): void;
-  warn(message: string): void;
+  warn(message: string, warning?: object): void;
   info(message: string): void;
   debug(message: string): void;
   addListener(listener: LessLogListener): void;

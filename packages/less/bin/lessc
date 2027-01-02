@@ -313,6 +313,10 @@ function parseArgs() {
       options.javascriptEnabled = arg === '--js';
       continue;
     }
+    if (arg === '--disable-script-modules' || arg === '--disable-plugin-rule') {
+      options[arg === '--disable-plugin-rule' ? 'disablePluginRule' : 'disableScriptModules'] = true;
+      continue;
+    }
     const moduleModeMatch = arg.match(/^--module-mode=(.+)$/);
     if (moduleModeMatch) {
       options.moduleMode = moduleModeMatch[1];
@@ -552,8 +556,9 @@ async function run() {
     info(msg) {
       if (verbose) console.log(msg);
     },
-    warn(msg) {
-      if (!silent && !quiet) console.warn(renderLogMessage(msg));
+    // One with a `warning` is printed with the result's diagnostics.
+    warn(msg, warning) {
+      if (!warning && !silent && !quiet) console.warn(renderLogMessage(msg));
     },
     error(msg) {
       if (!silent) console.error(renderLogMessage(msg));

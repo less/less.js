@@ -16,7 +16,7 @@ import { Compiler } from '@jesscss/compiler';
 import lessPlugin from '@jesscss/plugin-less';
 import { LessFileManager as FileManager } from '@jesscss/plugin-less-compat';
 import { LessCompiler } from './less-compiler.js';
-import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage } from './options.js';
+import { createLessOptions, getCompilerCacheKey, mapRenderResult, renderErrorMessage, renderWarningMessage } from './options.js';
 import { version } from './version.js';
 import { logger } from './logger.js';
 import { lesscHelper } from './lessc-helper.js';
@@ -113,6 +113,9 @@ async function compile(options, entry) {
     throw createRenderErrorFromJessDiagnostic(result, filePath);
   }
   const output = mapRenderResult(result, options);
+  for (const warning of output.warnings ?? []) {
+    logger.warn(renderWarningMessage(warning), warning);
+  }
   if (options?.js === true && result.runtime) {
     // `less/runtime/…` is Jess's own packages, under a name the caller's project can import.
     const { pageModule } = await import('@jesscss/compiler/page-module');

@@ -211,6 +211,8 @@ export function createLessOptions(options) {
     compile: {
       searchPaths: resolveSearchPaths(opts.paths),
       plugins,
+      // A linter reports everything, not the first few of each kind.
+      ...(opts.verbose || opts.lint) && { verbose: true },
     },
     output,
     language: Object.keys(language).length > 0 ? { less: language } : {},

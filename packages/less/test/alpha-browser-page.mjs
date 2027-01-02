@@ -269,11 +269,11 @@ const until = async (test, what) => {
     const logs = makePage({ sheets: [linkTo('e.less')], files, dataset: { errorReporting: 'console' }, readyState: 'complete' });
     await assert.rejects(logs.less.pageLoadFinished);
     assert.deepEqual([logs.body.children.length, logs.logged.error.length], [0, 1]);
-    assert.match(logs.logged.error[0][0], /@nope[\s\S]*http:\/\/localhost\/e\.less:2:/, 'the console names the file and line');
+    assert.match(logs.logged.error[0][0], /@nope[\s\S]*http:\/\/localhost\/e\.less:2:[\s\S]*Define "@nope"/, 'the console names the file and line, and what to do');
 
     const old = makePage({ sheets: [linkTo('w.less')], files: { 'http://localhost/w.less': '@14px: 1;\n.a { b: @14px; }\n' }, readyState: 'complete' });
     await old.less.pageLoadFinished;
-    assert.match(old.logged.warn.flat().join('\n'), /@14px.*w\.less:1:2/, 'a deprecation is in the console');
+    assert.match(old.logged.warn.flat().join('\n'), /@14px.*http:\/\/localhost\/w\.less:1:2/, 'a deprecation is in the console');
 }
 {
     // Options in data- attributes: the script's for every sheet, a link's for itself.

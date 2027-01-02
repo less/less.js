@@ -36,6 +36,8 @@ export interface LessRenderOptions {
   disablePluginRule?: boolean;
   /** Minified output. */
   compress?: boolean;
+  /** Give every warning. By default, one that repeats in many places is given five times, then counted. */
+  verbose?: boolean;
   /** Report errors and warnings only: `css` is empty. */
   lint?: boolean;
   /** A path put before every relative `url(...)` and every import left in the CSS. */
@@ -153,15 +155,14 @@ export type LessRenderCallback = (error: LessError | null, result?: LessRenderRe
 
 export interface LessLogListener {
   error?(message: string): void;
-  /** `warning` is the entry of `result.warnings` the message is the text of, for a warning about the stylesheet. */
-  warn?(message: string, warning?: object): void;
+  warn?(message: string): void;
   info?(message: string): void;
   debug?(message: string): void;
 }
 
 export interface LessLogger {
   error(message: string): void;
-  warn(message: string, warning?: object): void;
+  warn(message: string): void;
   info(message: string): void;
   debug(message: string): void;
   addListener(listener: LessLogListener): void;

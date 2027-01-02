@@ -9,6 +9,7 @@ import fs from 'fs';
 import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
 import less from '../lib/index.js';
+import { printsWarnings } from '../lib/logger.js';
 import { version as versionInfo } from '../lib/version.js';
 import { colorsByDefault, outputDiagnostics } from '@jesscss/compiler/diagnostics';
 
@@ -181,6 +182,7 @@ function parseArgs() {
     }
     if (arg === '--verbose') {
       verbose = true;
+      options.verbose = true;
       continue;
     }
     const collapseNestingMatch = arg.match(/^--collapse-nesting(?:=(.+))?$/);
@@ -552,18 +554,19 @@ async function run() {
 
   const mapFilePath = resolveSourceMap();
 
-  less.logger.addListener({
+  const listener = {
     info(msg) {
       if (verbose) console.log(msg);
     },
-    // One with a `warning` is printed with the result's diagnostics.
-    warn(msg, warning) {
-      if (!warning && !silent && !quiet) console.warn(renderLogMessage(msg));
+    warn(msg) {
+      if (!silent && !quiet) console.warn(renderLogMessage(msg));
     },
     error(msg) {
       if (!silent) console.error(renderLogMessage(msg));
     },
-  });
+  };
+  printsWarnings.add(listener);
+  less.logger.addListener(listener);
 
   try {
     if (plugins.length > 0) {

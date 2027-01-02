@@ -35,7 +35,7 @@ const lesscHelper = {
     console.log('  --include-path=PATHS                  Add import search paths, separated by `:\' (`;\' on Windows). `--include-path PATHS\' works too.');
     console.log('  -s, --silent                          Print no errors or warnings.');
     console.log('  --quiet                               Print no warnings.');
-    console.log('  --verbose                             Be verbose.');
+    console.log('  --verbose                             Print every warning, each with its line of source.');
     console.log('  --no-color                            Print without colors, as when the NO_COLOR environment variable is set.');
     console.log('  -l, --lint                            Check for mistakes, in the file and the files it imports; write no CSS.');
     console.log('  -M, --depends                         Print a makefile rule listing the imported files; write no CSS.');

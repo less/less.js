@@ -238,7 +238,8 @@ function showError(sheet, error) {
   }
   const where = error.filename ? `\n${error.filename}${error.line ? `:${error.line}:${error.column}` : ''}` : '';
   const source = error.extract?.length ? `\n${error.extract.join('\n')}` : '';
-  console.error(`${error.message}${where}${source}`);
+  // The error itself too, for its stack and its `jessErrors`.
+  console.error(`${error.message}${where}${source}${error.fix ? `\n${error.fix}` : ''}`, error);
   if (how === 'console') {
     return;
   }
@@ -307,7 +308,9 @@ async function compileSheet(sheet, current, modifyVars) {
   if (!settle(sheet, current)) {
     return;
   }
-  warnings.forEach((warning) => console.warn(renderWarningMessage(warning)));
+  for (const warning of warnings) {
+    console.warn(renderWarningMessage({ ...warning, filePath: warning.filePath && new URL(warning.filePath, filename).href }));
+  }
   let style = outputs.get(sheet);
   if (!style) {
     style = document.createElement('style');

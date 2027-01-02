@@ -43,11 +43,8 @@ Pull requests are welcome! Here's how to make them go smoothly:
 * **For new features, start with a feature request** to get feedback and see how your idea is received.
 * **If your PR solves an existing issue**, but approaches it differently, please create a new issue first and discuss it with core contributors. This helps avoid wasted effort.
 * The `dist/` folder is gitignored—builds happen automatically during releases.
-* **Please add tests** for your work. Run `pnpm test` for the current Less 5
-  alpha gate. The historical Less 4 fixture sweep remains available through
-  `pnpm run test:node` while the Less 5 compatibility backlog is drained.
-  Browser compilation/testing is not part of the Less 5 alpha gate; a new
-  browser build mechanism will replace the old browser harness.
+* **Please add tests** for your work. On the `alpha` branch, which is Less 5, run
+  `pnpm test`. It includes the development build for the browser.
 
 ### Coding Standards
 
@@ -125,8 +122,7 @@ Stable GitHub releases include:
 
 These are built during the workflow and attached to the release. They are not committed to git (the `dist/` directory is gitignored).
 
-Less 5 alpha.1 does not attach browser build assets; browser compilation will
-return through a future alpha build mechanism.
+Less 5 alphas attach no browser build. The development build is in the npm package.
 
 ### Security
 

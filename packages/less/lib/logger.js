@@ -6,16 +6,19 @@
 
 import { logger as jessLogger } from '@jesscss/core';
 
-/** @typedef {{ error?: (msg: string) => void, warn?: (msg: string, warning?: object) => void, info?: (msg: string) => void, debug?: (msg: string) => void }} LogListener */
+/** @typedef {{ error?: (msg: string) => void, warn?: (msg: string) => void, info?: (msg: string) => void, debug?: (msg: string) => void }} LogListener */
 
 /** @type {LogListener[]} */
 const _listeners = [];
 
-/** @param {'error'|'warn'|'info'|'debug'} type @param {string} msg @param {object} [warning] */
-function _fireEvent(type, msg, warning) {
+/** Listeners whose owner prints a stylesheet's warnings itself, as `lessc` does. */
+export const printsWarnings = new WeakSet();
+
+/** @param {'error'|'warn'|'info'|'debug'} type @param {string} msg */
+function _fireEvent(type, msg) {
   for (const listener of _listeners) {
     const fn = listener[type];
-    if (fn) fn(msg, warning);
+    if (fn) fn(msg);
   }
 }
 
@@ -38,6 +41,13 @@ jessLogger.configure?.({
   },
 });
 
+/** Log the warnings of a compile. @param {string[]} messages */
+export function logWarnings(messages) {
+  for (const listener of _listeners) {
+    if (!printsWarnings.has(listener)) messages.forEach((message) => listener.warn?.(message));
+  }
+}
+
 /** Less-compatible logger backed by Jess's singleton */
 const logger = {
   /** @param {string} msg */
@@ -45,9 +55,9 @@ const logger = {
     _fireEvent('error', msg);
   },
 
-  /** @param {string} msg @param {object} [warning] the entry of `result.warnings` this is the text of */
-  warn(msg, warning) {
-    _fireEvent('warn', msg, warning);
+  /** @param {string} msg */
+  warn(msg) {
+    _fireEvent('warn', msg);
   },
 
   /** @param {string} msg */

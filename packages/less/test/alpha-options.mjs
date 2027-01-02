@@ -52,6 +52,14 @@ async function testOptionValues() {
 
     const [deprecated] = await warningsOf(() => less.render('.a { b: 1; }\n@14px: 1;', { filename: 'd.less' }));
     assert.match(deprecated, /14px.*d\.less:2:2\)$/, 'a listener gets the warnings of the stylesheet');
+    const failed = await warningsOf(() => assert.rejects(less.render('.a { b: @nope; }\n@14px: 1;')));
+    assert.equal(failed.length, 1, 'and those of one that does not compile');
+    const args = [];
+    const listener = { info: (...all) => args.push(all) };
+    less.logger.addListener(listener);
+    less.logger.info('hello');
+    less.logger.removeListener(listener);
+    assert.deepEqual(args, [['hello']], 'a listener such as `console` gets the message only');
 
     write('src/p.js', 'functions.add("f", () => 1);');
     for (const off of ['disableScriptModules', 'disablePluginRule']) {
@@ -66,6 +74,12 @@ async function testOptionValues() {
         assert.equal(status, 1);
         assert.match(stderr, /disabled\s+by\s+disableScriptModules/);
     }
+
+    write('src/many.less', `.p { ${'.q { --x: @a; } '.repeat(8)} }`);
+    const places = (await less.render(readFileSync('src/many.less', 'utf8'), { verbose: true })).warnings;
+    assert.equal(places.length, 8, 'verbose gives every warning');
+    const linted = lessc(['--lint', 'src/many.less'], { env: { NO_COLOR: '1' } }).stdout;
+    assert.equal(linted.match(/deprecation\/variable-in-unknown-value/g).length, 8, 'lint gives every warning');
 
     write('src/inc/i.less', '.i { u: url(i.png); }');
     const source = '@import "inc/i.less";';
